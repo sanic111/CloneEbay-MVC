@@ -1,0 +1,28 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+TestResults/
+publish/
+
+## runtime files
+logs/
+*.log
+CloneEbay.Web/wwwroot/uploads/avatars/*
+!CloneEbay.Web/wwwroot/uploads/avatars/.gitkeep
+
+## secrets - never commit real passwords / keys
+appsettings.Production.json
+appsettings.Local.json
+.env
+*.pfx
+
+## OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

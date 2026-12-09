@@ -1,0 +1,34 @@
+@model ProductListItem
+<div class="card h-100 shadow-sm product-card">
+    <a asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">
+        <img src="@Model.ImageUrl" class="card-img-top product-img" loading="lazy" alt="@Model.Title"
+             onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+    </a>
+    <div class="card-body d-flex flex-column">
+        <h6 class="card-title mb-1">
+            <a class="text-decoration-none text-dark stretched-link-title" asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">@Model.Title</a>
+        </h6>
+        @if (!string.IsNullOrEmpty(Model.CategoryName))
+        {
+            <div class="small text-muted">@Model.CategoryName</div>
+        }
+        <div class="small text-warning" title="@(Model.AverageRating?.ToString("0.0", CultureInfo.InvariantCulture) ?? "No ratings")">
+            @UiHelpers.Stars(Model.AverageRating) <span class="text-muted">(@Model.ReviewCount)</span>
+        </div>
+        <div class="mt-auto pt-2 d-flex justify-content-between align-items-center">
+            <span class="fw-bold fs-5">@UiHelpers.Money(Model.Price)</span>
+            @if (Model.IsAuction)
+            {
+                <span class="badge text-bg-info">Auction</span>
+            }
+            else if (Model.Stock <= 0)
+            {
+                <span class="badge text-bg-secondary">Out of stock</span>
+            }
+        </div>
+        @if (!string.IsNullOrEmpty(Model.SellerName))
+        {
+            <div class="small text-muted">by @Model.SellerName</div>
+        }
+    </div>
+</div>

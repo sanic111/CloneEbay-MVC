@@ -1,0 +1,25 @@
+html { font-size: 15px; }
+body { background: #f7f7f9; }
+
+.hero { background: linear-gradient(135deg, #0d6efd 0%, #6610f2 100%); }
+
+.nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #fff; }
+.avatar-lg { width: 140px; height: 140px; object-fit: cover; background: #fff; }
+
+.product-card { transition: transform .12s ease, box-shadow .12s ease; }
+.product-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12) !important; }
+.product-img { aspect-ratio: 4 / 3; object-fit: cover; background: #eee; }
+.stretched-link-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.detail-img { aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
+.thumb { width: 72px; height: 54px; object-fit: cover; cursor: pointer; opacity: .75; }
+.thumb:hover, .thumb.active { opacity: 1; border-color: #0d6efd !important; }
+
+.description { white-space: pre-line; word-break: break-word; }
+
+/* touch friendly on phones */
+@media (max-width: 575.98px) {
+    html { font-size: 14px; }
+    .btn { min-height: 44px; }
+    .form-control, .form-select { min-height: 44px; }
+}

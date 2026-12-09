@@ -1,0 +1,32 @@
+@model TodoViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+<div class="card border-warning shadow-sm">
+    <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
+        <strong>@Model.Title</strong>
+        <span class="badge text-bg-secondary">Not implemented yet - owner: @Model.Owner</span>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">This page is a placeholder created by the project skeleton. Replace it with the real feature.</p>
+
+        <h6>Requirements</h6>
+        <ul>
+            @foreach (var r in Model.Requirements)
+            {
+                <li>@r</li>
+            }
+        </ul>
+
+        @if (Model.Hints.Count > 0)
+        {
+            <h6>Where to start</h6>
+            <ul class="small">
+                @foreach (var h in Model.Hints)
+                {
+                    <li>@h</li>
+                }
+            </ul>
+        }
+    </div>
+</div>

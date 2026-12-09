@@ -1,0 +1,47 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = "Home";
+}
+<div class="p-4 p-md-5 mb-4 rounded-3 hero text-white">
+    <h1 class="display-6 fw-bold">Find what you love</h1>
+    <p class="lead mb-3">Buy and sell almost anything on CloneEbay.</p>
+    <form class="row g-2" method="get" asp-area="" asp-controller="Products" asp-action="Index">
+        <div class="col-12 col-md-8">
+            <input type="search" name="keyword" class="form-control form-control-lg" placeholder="Search for anything" maxlength="100" />
+        </div>
+        <div class="col-12 col-md-4 d-grid">
+            <button class="btn btn-warning btn-lg" type="submit">Search</button>
+        </div>
+    </form>
+</div>
+
+@if (Model.Categories.Count > 0)
+{
+    <h5 class="mb-3">Shop by category</h5>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        @foreach (var c in Model.Categories)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@c.Id">
+                @c.Name <span class="badge text-bg-light">@c.ProductCount</span>
+            </a>
+        }
+    </div>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">Latest products</h5>
+    <a asp-area="" asp-controller="Products" asp-action="Index">See all</a>
+</div>
+@if (Model.Latest.Count == 0)
+{
+    <div class="alert alert-light border">No products yet. Run <code>database/03_seed_data.sql</code> to load sample data.</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
+        @foreach (var p in Model.Latest)
+        {
+            <div class="col"><partial name="_ProductCard" model="p" /></div>
+        }
+    </div>
+}

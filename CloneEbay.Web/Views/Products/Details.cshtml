@@ -1,0 +1,139 @@
+@model ProductDetailViewModel
+@{
+    var p = Model.Product;
+    ViewData["Title"] = p.Title;
+    var images = p.Images.Count > 0 ? p.Images : new List<string> { BusinessObjects.Helpers.ImageHelper.Placeholder };
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-area="" asp-controller="Home" asp-action="Index">Home</a></li>
+        <li class="breadcrumb-item"><a asp-area="" asp-controller="Products" asp-action="Index">Products</a></li>
+        @if (p.CategoryId.HasValue)
+        {
+            <li class="breadcrumb-item"><a asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@p.CategoryId">@p.CategoryName</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@p.Title</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <img id="mainImage" src="@images[0]" class="img-fluid rounded border w-100 detail-img" alt="@p.Title"
+             onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+        @if (images.Count > 1)
+        {
+            <div class="d-flex gap-2 mt-2 flex-wrap">
+                @foreach (var img in images)
+                {
+                    <img src="@img" class="thumb rounded border" data-gallery-thumb alt="" loading="lazy"
+                         onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-md-6">
+        <h2 class="h3">@p.Title</h2>
+
+        <div class="mb-2 text-warning">
+            @UiHelpers.Stars(p.AverageRating)
+            <span class="text-muted small">
+                @(p.AverageRating.HasValue ? p.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture) : "No ratings") (@p.ReviewCount review(s))
+            </span>
+        </div>
+
+        <div class="display-6 fw-bold mb-3">@UiHelpers.Money(p.Price)</div>
+
+        <dl class="row mb-3">
+            <dt class="col-4">Category</dt>
+            <dd class="col-8">@(p.CategoryName ?? "-")</dd>
+
+            <dt class="col-4">Seller</dt>
+            <dd class="col-8">
+                @(p.SellerName ?? "-")
+                @if (!string.IsNullOrEmpty(p.StoreName))
+                {
+                    <div class="small text-muted">Store: @p.StoreName</div>
+                }
+            </dd>
+
+            <dt class="col-4">Availability</dt>
+            <dd class="col-8">
+                @if (p.Stock > 0)
+                {
+                    <span class="text-success">In stock (@p.Stock)</span>
+                }
+                else
+                {
+                    <span class="text-danger">Out of stock</span>
+                }
+            </dd>
+
+            @if (p.IsAuction)
+            {
+                <dt class="col-4">Auction</dt>
+                <dd class="col-8">
+                    <span class="badge text-bg-info">Auction</span>
+                    @if (p.AuctionEndTime.HasValue)
+                    {
+                        <span class="small text-muted">ends @p.AuctionEndTime.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                    }
+                </dd>
+            }
+        </dl>
+
+        <form asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="row g-2 align-items-center">
+            <input type="hidden" name="productId" value="@p.Id" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <div class="col-4 col-sm-3">
+                <input type="number" name="quantity" value="1" min="1" max="@(Math.Max(p.Stock, 1))" class="form-control" aria-label="Quantity" />
+            </div>
+            <div class="col-8 col-sm-9 d-grid">
+                <button type="submit" class="btn btn-warning btn-lg" disabled="@(p.Stock <= 0)">Add to cart</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<hr class="my-4" />
+<h5>Description</h5>
+<p class="description">@(string.IsNullOrWhiteSpace(p.Description) ? "No description." : p.Description)</p>
+
+<hr class="my-4" />
+<h5>Reviews (@p.ReviewCount)</h5>
+@if (p.Reviews.Count == 0)
+{
+    <p class="text-muted">This product has no review yet.</p>
+}
+else
+{
+    <div class="list-group mb-4">
+        @foreach (var rv in p.Reviews)
+        {
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <strong>@(rv.ReviewerName ?? "Anonymous")</strong>
+                    <small class="text-muted">@(rv.CreatedAt?.ToString("dd/MM/yyyy HH:mm"))</small>
+                </div>
+                <div class="text-warning">@UiHelpers.Stars(rv.Rating)</div>
+                @if (!string.IsNullOrWhiteSpace(rv.Comment))
+                {
+                    <div class="description">@rv.Comment</div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@if (Model.Related.Count > 0)
+{
+    <h5 class="mb-3">Related products</h5>
+    <div class="row row-cols-2 row-cols-md-4 g-3">
+        @foreach (var item in Model.Related)
+        {
+            <div class="col"><partial name="_ProductCard" model="item" /></div>
+        }
+    </div>
+}

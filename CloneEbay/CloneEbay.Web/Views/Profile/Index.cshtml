@@ -1,0 +1,50 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "My profile";
+}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="mb-4">My profile</h3>
+                <form asp-action="Index" method="post" enctype="multipart/form-data" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                    <div class="row g-4">
+                        <div class="col-md-4 text-center">
+                            <img id="avatarPreview" src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/avatar-default.svg" : Model.AvatarUrl)"
+                                 class="avatar-lg rounded-circle border mb-2" alt="Avatar" />
+                            <input asp-for="AvatarFile" type="file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" data-avatar-input />
+                            <div class="form-text">JPG / PNG / WEBP, max 2 MB.</div>
+                            <span asp-validation-for="AvatarFile" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input class="form-control" value="@Model.Email" disabled />
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="Username" class="form-label"></label>
+                                <input asp-for="Username" class="form-control" />
+                                <span asp-validation-for="Username" class="text-danger small"></span>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">Role</label>
+                                    <input class="form-control" value="@Model.Role" disabled />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Member since</label>
+                                    <input class="form-control" value="@(Model.CreatedAt?.ToString("dd/MM/yyyy") ?? "-")" disabled />
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="submit" class="btn btn-primary">Save changes</button>
+                                <a class="btn btn-outline-secondary" asp-action="ChangePassword">Change password</a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
