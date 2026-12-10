@@ -1,0 +1,25 @@
+@model CategoryTilesViewModel
+@if (Model.Items.Count > 0)
+{
+    <section class="home-section">
+        <h2 class="home-title">@Model.Title</h2>
+        <div class="tiles">
+            @foreach (var c in Model.Items)
+            {
+                <a class="tile" asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@c.Id">
+                    <div class="tile-img">
+                        <img src="@c.ImageUrl" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                    </div>
+                    <div class="tile-label">@c.Name</div>
+                </a>
+            }
+            @if (Model.ShowAllTile)
+            {
+                <a class="tile" asp-area="" asp-controller="Products" asp-action="Index">
+                    <div class="tile-img tile-all"><span>All<br />products</span></div>
+                    <div class="tile-label">See everything</div>
+                </a>
+            }
+        </div>
+    </section>
+}

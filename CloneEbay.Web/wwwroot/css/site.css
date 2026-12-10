@@ -1,25 +1,283 @@
-html { font-size: 15px; }
-body { background: #f7f7f9; }
+/* ============================================================
+   CloneEbay - global styles (eBay-like look)
+   ============================================================ */
+:root {
+    --ebay-text: #191919;
+    --ebay-muted: #707070;
+    --ebay-blue: #3665f3;
+    --ebay-link: #0654ba;
+    --ebay-grey: #f7f7f7;
+    --ebay-border: #e5e5e5;
+    --ebay-radius: 24px;
+}
 
-.hero { background: linear-gradient(135deg, #0d6efd 0%, #6610f2 100%); }
+html { font-size: 16px; }
+body {
+    font-family: "Market Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--ebay-text);
+    background: #fff;
+}
+a { color: var(--ebay-link); }
 
+.ebay-container {
+    width: 100%;
+    max-width: 1900px;
+    margin: 0 auto;
+    padding-left: clamp(16px, 3.4vw, 64px);
+    padding-right: clamp(16px, 3.4vw, 64px);
+}
+.ebay-main { padding-top: 24px; padding-bottom: 24px; }
+
+.icon {
+    width: 1.25em; height: 1.25em;
+    fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+    vertical-align: middle; flex: none;
+}
+.icon-xs { width: .8em; height: .8em; }
+.icon-sm { width: 1em; height: 1em; }
+.icon-lg { width: 1.5rem; height: 1.5rem; }
+.icon-social { width: 1.4rem; height: 1.4rem; }
+
+/* ---------------- header: top bar ---------------- */
+.ebay-header { position: relative; z-index: 1030; background: #fff; }
+.ebay-topbar { font-size: 12px; border-bottom: 1px solid var(--ebay-border); }
+.topbar-inner { display: flex; justify-content: space-between; align-items: center; min-height: 40px; gap: 16px; }
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 24px; white-space: nowrap; }
+.topbar-right { gap: 20px; }
+.topbar-link, .topbar-item { color: var(--ebay-text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.topbar-link:hover { text-decoration: underline; }
+.link-blue { color: var(--ebay-link); }
+.topbar-icon { color: var(--ebay-text); display: inline-flex; padding: 4px; }
+.topbar-icon:hover { color: var(--ebay-blue); }
 .nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #fff; }
-.avatar-lg { width: 140px; height: 140px; object-fit: cover; background: #fff; }
 
-.product-card { transition: transform .12s ease, box-shadow .12s ease; }
+.ebay-menu { font-size: 14px; border-radius: 12px; border-color: var(--ebay-border); box-shadow: 0 4px 16px rgba(0,0,0,.15); min-width: 220px; }
+.ebay-menu .dropdown-item { padding: 8px 16px; }
+.ebay-menu .dropdown-item:active { background: var(--ebay-grey); color: var(--ebay-text); }
+.ebay-menu form .dropdown-item { width: 100%; text-align: left; }
+
+/* ---------------- header: logo + search ---------------- */
+.search-inner { display: flex; align-items: center; gap: 16px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
+.ebay-logo {
+    display: inline-flex; align-items: baseline; text-decoration: none;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 56px; line-height: 1; font-weight: 700; letter-spacing: -4px; margin-right: 4px;
+}
+.ebay-logo .l-e { color: #e53238; }
+.ebay-logo .l-b { color: #0064d2; }
+.ebay-logo .l-a { color: #f5af02; }
+.ebay-logo .l-y { color: #86b817; }
+
+.shop-by-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.2; color: var(--ebay-muted); text-decoration: none; }
+.shop-by-link:hover { color: var(--ebay-text); }
+
+.ebay-search {
+    flex: 1 1 320px; display: flex; align-items: center; gap: 10px;
+    height: 56px; padding: 0 0 0 18px;
+    border: 2px solid var(--ebay-text); border-radius: 28px; background: #fff; min-width: 0;
+}
+.ebay-search:focus-within { box-shadow: 0 0 0 3px rgba(54,101,243,.25); }
+.ebay-search .search-ico { color: var(--ebay-muted); }
+.ebay-search .camera-ico { color: var(--ebay-text); margin-right: 6px; }
+.ebay-search input[type=search] { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 16px; height: 100%; }
+.ebay-search input[type=search]::-webkit-search-cancel-button { display: none; }
+.ebay-search .search-sep { width: 1px; height: 100%; background: var(--ebay-border); }
+.ebay-search select {
+    border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--ebay-muted);
+    height: 100%; width: 190px; padding: 0 12px 0 14px; cursor: pointer;
+}
+.ebay-search-btn {
+    height: 56px; padding: 0 44px; border: 0; border-radius: 28px;
+    background: var(--ebay-blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.ebay-search-btn:hover { background: #2a56d8; }
+.advanced-link { font-size: 12px; color: var(--ebay-muted); text-decoration: none; }
+.advanced-link:hover { text-decoration: underline; }
+
+/* ---------------- header: category bar ---------------- */
+.ebay-catnav { border-top: 1px solid var(--ebay-border); border-bottom: 1px solid var(--ebay-border); }
+.catnav-inner { display: flex; justify-content: center; gap: 36px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.catnav-inner::-webkit-scrollbar { display: none; }
+.catnav-inner a { color: var(--ebay-text); text-decoration: none; font-size: 14px; padding: 12px 0; border-bottom: 2px solid transparent; }
+.catnav-inner a:hover { border-bottom-color: var(--ebay-text); }
+
+/* ---------------- home: generic ---------------- */
+.home-section { margin-top: 56px; }
+.home-title { font-size: 28px; font-weight: 700; margin: 0 0 20px; }
+.home-sub { color: var(--ebay-muted); font-size: 16px; margin-bottom: 20px; }
+
+/* ---------------- home: hero carousel ---------------- */
+.hero { position: relative; border-radius: var(--ebay-radius); overflow: hidden; }
+.hero-slide {
+    display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; align-items: center;
+    min-height: 450px; padding: 48px 56px 72px;
+    background: var(--hero-bg); color: #fff;
+}
+.hero-text h1 { font-size: clamp(30px, 3.2vw, 48px); font-weight: 700; line-height: 1.2; margin-bottom: 16px; max-width: 14em; }
+.hero-text p { font-size: 20px; margin-bottom: 28px; max-width: 28em; }
+.hero-btn {
+    display: inline-block; padding: 14px 24px; border-radius: 28px; font-size: 18px; font-weight: 700;
+    background: var(--hero-pill); color: var(--hero-fg); text-decoration: none;
+}
+.hero-btn:hover { filter: brightness(.95); color: var(--hero-fg); }
+.hero-terms { display: block; margin-top: 48px; font-size: 14px; color: #fff; }
+
+.hero-media { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.hero-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hero-badge { border-radius: 30px; padding: 10px 28px; font-size: clamp(18px, 2vw, 32px); font-weight: 700; white-space: nowrap; }
+.hero-badge-outline { border: 2px solid var(--hero-pill); color: var(--hero-pill); }
+.hero-badge-fill { background: var(--hero-pill); color: var(--hero-fg); }
+.hero-circle {
+    width: 52px; height: 52px; border-radius: 50%; background: var(--hero-pill); color: var(--hero-fg);
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.hero-circle .icon { width: 28px; height: 28px; }
+.hero-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.hero-photos img { width: 100%; height: 272px; object-fit: cover; border-radius: 20px; background: rgba(255,255,255,.12); }
+
+.hero .hero-dots {
+    position: absolute; left: 50%; right: auto; width: auto; bottom: 22px; transform: translateX(-50%);
+    margin: 0; padding: 0; display: flex; gap: 10px; z-index: 5; justify-content: center;
+}
+.hero .hero-dots button {
+    width: 12px !important; height: 12px !important; border-radius: 50%;
+    border: 1px solid #fff !important; background: transparent; opacity: 1; padding: 0; margin: 0; box-sizing: border-box;
+}
+.hero .hero-dots button.active { background: #fff; }
+.hero-controls { position: absolute; right: 26px; bottom: 18px; display: flex; gap: 12px; z-index: 5; }
+.hero-ctl {
+    width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: var(--ebay-text);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.hero-ctl:hover { background: #f0f0f0; }
+.hero-ctl-light { background: rgba(255,255,255,.85); }
+
+/* ---------------- home: category tiles ---------------- */
+.tiles { display: grid; gap: 20px; grid-template-columns: repeat(7, 1fr); }
+.tile { text-decoration: none; color: var(--ebay-text); min-width: 0; }
+.tile-img { aspect-ratio: 1 / 1; border-radius: 24px; background: var(--ebay-grey); overflow: hidden; }
+.tile-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
+.tile:hover .tile-img img { transform: scale(1.05); }
+.tile-all { display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; text-align: center; color: var(--ebay-link); }
+.tile-label { margin-top: 12px; font-size: 16px; }
+.tile:hover .tile-label { text-decoration: underline; }
+
+/* ---------------- home: banners ---------------- */
+.banner { margin-top: 56px; border-radius: var(--ebay-radius); }
+.banner-orange {
+    background: #e87000; padding: 36px 40px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+}
+.banner-orange h2 { font-size: 36px; font-weight: 700; margin: 0 0 8px; color: #191919; }
+.banner-orange p { font-size: 20px; margin: 0; color: #191919; }
+.banner-btn { display: inline-block; padding: 16px 28px; border-radius: 30px; font-size: 18px; font-weight: 700; text-decoration: none; }
+.banner-btn-dark { background: #2b1400; color: #ffb877; }
+.banner-btn-dark:hover { color: #fff; }
+.banner-btn-light { background: #fff; color: var(--ebay-text); }
+.banner-btn-light:hover { background: #f0f0f0; color: var(--ebay-text); }
+
+.banner-photo {
+    min-height: 320px; display: flex; align-items: flex-end; padding: 48px 56px; color: #fff;
+    background: linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.15) 70%), var(--banner-img) center / cover no-repeat #555;
+    overflow: hidden;
+}
+.banner-grey { background: linear-gradient(90deg, rgba(60,60,60,.7) 0%, rgba(60,60,60,.35) 100%), var(--banner-img) center / cover no-repeat #666; }
+.banner-photo h2 { font-size: clamp(28px, 3.4vw, 48px); font-weight: 700; margin: 0 0 12px; max-width: 14em; }
+.banner-photo p { font-size: 20px; margin-bottom: 24px; max-width: 34em; }
+
+/* ---------------- home: today's deals ---------------- */
+.deals { position: relative; }
+.deals-track {
+    display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 6px;
+}
+.deals-track::-webkit-scrollbar { display: none; }
+.deal { flex: 0 0 calc((100% - 5 * 20px) / 5.5); min-width: 200px; scroll-snap-align: start; }
+.deal-img { position: relative; aspect-ratio: 1 / 1; border-radius: 16px; background: var(--ebay-grey); overflow: hidden; }
+.deal-img img { width: 100%; height: 100%; object-fit: cover; }
+.heart {
+    position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%;
+    border: 0; background: #fff; color: var(--ebay-text); display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.heart:hover { background: #f2f2f2; }
+.heart.active { color: #e0103a; }
+.heart.active .icon { fill: #e0103a; }
+.deal-promo {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 8px 8px; text-align: center; font-weight: 700; font-size: 20px;
+    color: #e0103a; background: linear-gradient(to top, rgba(255,255,255,.95), rgba(255,255,255,0));
+}
+.deal-title {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin-top: 12px; font-size: 16px; line-height: 1.4; color: var(--ebay-text); text-decoration: none;
+}
+.deal-title:hover { text-decoration: underline; }
+.deal-price { margin-top: 6px; font-size: 20px; font-weight: 700; }
+.deal-rating { font-size: 13px; color: #f5a000; }
+.deal-rating span { color: var(--ebay-muted); }
+.scroll-btn {
+    position: absolute; top: 38%; z-index: 3; width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid var(--ebay-border); background: #fff; color: var(--ebay-text);
+    display: none; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2);
+}
+.deals:hover .scroll-btn { display: inline-flex; }
+.scroll-prev { left: -12px; }
+.scroll-next { right: -12px; }
+
+/* ---------------- footer ---------------- */
+.ebay-footer { margin-top: 56px; background: var(--ebay-grey); border-top: 1px solid var(--ebay-border); padding: 48px 0 24px; }
+.footer-grid { display: grid; gap: 32px; grid-template-columns: 1fr 1fr 1fr 1.5fr 1.4fr; }
+.ebay-footer h6 { font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+.ebay-footer ul { list-style: none; padding: 0; margin: 0; }
+.ebay-footer li { margin-bottom: 10px; }
+.ebay-footer a { color: #555; font-size: 14px; text-decoration: none; }
+.ebay-footer a:hover { text-decoration: underline; }
+.ebay-footer .social { display: inline-flex; align-items: center; gap: 8px; }
+.site-select {
+    display: inline-flex; align-items: center; gap: 10px; border: 1px solid #767676; border-radius: 8px; background: #fff;
+    padding: 12px 18px; font-size: 18px; min-width: 230px; justify-content: space-between;
+}
+.site-select .flag { width: 26px; height: 18px; display: inline-block; border: 1px solid #ccc;
+    background: linear-gradient(#b22234 0 14%, #fff 14% 28%, #b22234 28% 42%, #fff 42% 56%, #b22234 56% 70%, #fff 70% 84%, #b22234 84%); position: relative; }
+.site-select .flag::after { content: ""; position: absolute; left: 0; top: 0; width: 45%; height: 55%; background: #3c3b6e; }
+.footer-legal { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--ebay-border); font-size: 12px; color: #555; }
+.footer-legal a { font-size: 12px; text-decoration: underline; }
+.request-id { display: block; margin-top: 6px; color: #999; }
+
+/* ---------------- product pages (list / detail) ---------------- */
+.product-card { transition: transform .12s ease, box-shadow .12s ease; border-radius: 16px; overflow: hidden; }
 .product-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12) !important; }
 .product-img { aspect-ratio: 4 / 3; object-fit: cover; background: #eee; }
-.stretched-link-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
+.avatar-lg { width: 140px; height: 140px; object-fit: cover; background: #fff; }
 .detail-img { aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
 .thumb { width: 72px; height: 54px; object-fit: cover; cursor: pointer; opacity: .75; }
 .thumb:hover, .thumb.active { opacity: 1; border-color: #0d6efd !important; }
-
 .description { white-space: pre-line; word-break: break-word; }
 
-/* touch friendly on phones */
+/* ============================ responsive ============================ */
+@media (max-width: 1399.98px) {
+    .tiles { grid-template-columns: repeat(4, 1fr); }
+    .footer-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 991.98px) {
+    .hero-slide { grid-template-columns: 1fr; min-height: 380px; padding: 36px 28px 72px; }
+    .hero-media { display: none; }
+    .hero-terms { margin-top: 28px; }
+    .catnav-inner { justify-content: flex-start; gap: 24px; }
+    .ebay-logo { font-size: 44px; }
+    .search-inner { gap: 12px; }
+    .ebay-search { order: 3; flex-basis: 100%; }
+    .ebay-search-btn { order: 4; width: 100%; }
+    .banner-photo { padding: 32px 24px; }
+    .banner-orange { padding: 28px 24px; }
+    .banner-orange h2 { font-size: 28px; }
+    .deal { flex-basis: 46%; min-width: 150px; }
+    .scroll-btn { display: none !important; }
+}
 @media (max-width: 575.98px) {
-    html { font-size: 14px; }
-    .btn { min-height: 44px; }
-    .form-control, .form-select { min-height: 44px; }
+    .tiles { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .topbar-left, .topbar-right { gap: 14px; }
+    .btn, .form-control, .form-select { min-height: 44px; }
+    .hero-controls { right: 14px; }
+    .home-title { font-size: 22px; }
 }

@@ -1,4 +1,5 @@
 using BusinessObjects.DTOs;
+using BusinessObjects.Helpers;
 using BusinessObjects.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,14 +18,23 @@ public sealed class CategoryDAO : BaseDAO<Category>
     public List<CategoryItem> GetAllWithCount()
     {
         using var db = NewContext();
-        return db.Categories.AsNoTracking()
+        var rows = db.Categories.AsNoTracking()
             .OrderBy(c => c.Name)
-            .Select(c => new CategoryItem
+            .Select(c => new
             {
-                Id = c.Id,
-                Name = c.Name ?? "",
-                ProductCount = c.Products.Count(p => p.IsActive)
+                c.Id,
+                c.Name,
+                ProductCount = c.Products.Count(p => p.IsActive),
+                Image = c.Products.Where(p => p.IsActive).OrderByDescending(p => p.Id).Select(p => p.Images).FirstOrDefault()
             })
             .ToList();
+
+        return rows.Select(r => new CategoryItem
+        {
+            Id = r.Id,
+            Name = r.Name ?? "",
+            ProductCount = r.ProductCount,
+            ImageUrl = ImageHelper.First(r.Image)
+        }).ToList();
     }
 }

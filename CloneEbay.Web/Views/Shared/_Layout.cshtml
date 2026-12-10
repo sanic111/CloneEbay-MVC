@@ -1,70 +1,166 @@
+@using BusinessObjects.DTOs
+@inject Services.ICategoryService CategoryService
 @{
     var isAuth = User.Identity?.IsAuthenticated == true;
+    var userName = User.Identity?.Name ?? "";
     var avatar = User.FindFirst("picture")?.Value;
+
+    // categories feed the "Shop by category" menu, the search box and the category bar (cached 5 minutes)
+    List<CategoryItem> navCategories;
+    try { navCategories = CategoryService.GetAll(); }
+    catch (Exception) { navCategories = new List<CategoryItem>(); }
+
+    var controllerName = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var actionName = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var onProductList = controllerName == "Products" && actionName == "Index";
+    var currentKeyword = onProductList ? Context.Request.Query["keyword"].ToString() : "";
+    var currentCategory = onProductList ? Context.Request.Query["categoryId"].ToString() : "";
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - CloneEbay</title>
+    <title>@ViewData["Title"] | CloneEbay</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100">
-<header>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container">
-            <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
-                <span class="text-warning">Clone</span>Ebay
+
+<header class="ebay-header">
+    @* ------------------------------------------------ top utility bar ------------------------------------------------ *@
+    <div class="ebay-topbar">
+        <div class="ebay-container topbar-inner">
+            <div class="topbar-left">
+                @if (isAuth)
+                {
+                    <span class="dropdown">
+                        Hi <a href="#" class="topbar-link fw-semibold" data-bs-toggle="dropdown" aria-expanded="false">@userName</a>!
+                        <ul class="dropdown-menu ebay-menu">
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Profile" asp-action="Index">My profile</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Profile" asp-action="ChangePassword">Change password</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <form asp-area="" asp-controller="Auth" asp-action="Logout" method="post">
+                                    <button type="submit" class="dropdown-item">Sign out</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </span>
+                }
+                else
+                {
+                    <span>Hi! <a class="link-blue" asp-area="" asp-controller="Auth" asp-action="Login">Sign in</a> or <a class="link-blue" asp-area="" asp-controller="Auth" asp-action="Register">register</a></span>
+                }
+                <a class="topbar-link d-none d-md-inline" asp-area="" asp-controller="Products" asp-action="Index" asp-route-sortBy="price_asc">Deals</a>
+                <a class="topbar-link d-none d-md-inline" href="#">Brand Outlet</a>
+                <a class="topbar-link d-none d-md-inline" href="#">Help &amp; Contact</a>
+            </div>
+
+            <div class="topbar-right">
+                <span class="topbar-item d-none d-lg-inline-flex">
+                    <svg class="icon"><use href="/images/icons.svg#truck" /></svg>
+                    Vietnam, 11500
+                </span>
+                <span class="dropdown d-none d-md-inline">
+                    <a href="#" class="topbar-link" data-bs-toggle="dropdown" aria-expanded="false">Sell <svg class="icon icon-xs"><use href="/images/icons.svg#chevron-down" /></svg></a>
+                    <ul class="dropdown-menu dropdown-menu-end ebay-menu">
+                        <li><span class="dropdown-item-text small text-muted">Selling tools belong to the Seller module<br />(not part of the buyer site).</span></li>
+                    </ul>
+                </span>
+                <span class="dropdown d-none d-md-inline">
+                    <a href="#" class="topbar-link" data-bs-toggle="dropdown" aria-expanded="false">Watchlist <svg class="icon icon-xs"><use href="/images/icons.svg#chevron-down" /></svg></a>
+                    <ul class="dropdown-menu dropdown-menu-end ebay-menu">
+                        <li><span class="dropdown-item-text small text-muted">Tap the heart on a product to save it<br />on this device.</span></li>
+                    </ul>
+                </span>
+                <span class="dropdown">
+                    <a href="#" class="topbar-link" data-bs-toggle="dropdown" aria-expanded="false">My eBay <svg class="icon icon-xs"><use href="/images/icons.svg#chevron-down" /></svg></a>
+                    <ul class="dropdown-menu dropdown-menu-end ebay-menu">
+                        @if (isAuth)
+                        {
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Orders" asp-action="Index">My orders</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Returns" asp-action="Index">Return requests</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Reviews" asp-action="Index">My reviews</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Addresses" asp-action="Index">Addresses</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Coupons" asp-action="Index">Coupons</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Notifications" asp-action="Index">Notifications</a></li>
+                        }
+                        else
+                        {
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Login">Sign in</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Register">Create an account</a></li>
+                        }
+                    </ul>
+                </span>
+                <a class="topbar-icon" asp-area="" asp-controller="Notifications" asp-action="Index" aria-label="Notifications">
+                    <svg class="icon icon-lg"><use href="/images/icons.svg#bell" /></svg>
+                </a>
+                <a class="topbar-icon" asp-area="" asp-controller="Cart" asp-action="Index" aria-label="Cart">
+                    <svg class="icon icon-lg"><use href="/images/icons.svg#cart" /></svg>
+                </a>
+                @if (isAuth && !string.IsNullOrEmpty(avatar))
+                {
+                    <a asp-area="" asp-controller="Profile" asp-action="Index" aria-label="My profile"><img src="@avatar" alt="" class="nav-avatar" /></a>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ------------------------------------------------ logo + search ------------------------------------------------ *@
+    <div class="ebay-searchrow">
+        <div class="ebay-container search-inner">
+            <a class="ebay-logo" asp-area="" asp-controller="Home" asp-action="Index" aria-label="CloneEbay home">
+                <span class="l-e">e</span><span class="l-b">b</span><span class="l-a">a</span><span class="l-y">y</span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Products" asp-action="Index">Products</a></li>
-                    @if (isAuth)
+
+            <div class="dropdown shop-by d-none d-lg-block">
+                <a href="#" class="shop-by-link" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span>Shop by<br />category</span>
+                    <svg class="icon icon-xs"><use href="/images/icons.svg#chevron-down" /></svg>
+                </a>
+                <ul class="dropdown-menu ebay-menu">
+                    @foreach (var c in navCategories)
                     {
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Orders" asp-action="Index">My orders</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Notifications" asp-action="Index">Notifications</a></li>
+                        <li><a class="dropdown-item" asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@c.Id">@c.Name</a></li>
                     }
-                </ul>
-                <ul class="navbar-nav align-items-lg-center">
-                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Cart" asp-action="Index">Cart</a></li>
-                    @if (isAuth)
-                    {
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <img src="@(string.IsNullOrEmpty(avatar) ? "/images/avatar-default.svg" : avatar)" alt="" class="nav-avatar" />
-                                <span>@(User.Identity?.Name)</span>
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                <li><a class="dropdown-item" asp-area="" asp-controller="Profile" asp-action="Index">My profile</a></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="Profile" asp-action="ChangePassword">Change password</a></li>
-                                <li><a class="dropdown-item" asp-area="" asp-controller="Addresses" asp-action="Index">Addresses</a></li>
-                                <li><hr class="dropdown-divider" /></li>
-                                <li>
-                                    <form asp-area="" asp-controller="Auth" asp-action="Logout" method="post">
-                                        <button type="submit" class="dropdown-item">Log out</button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Auth" asp-action="Login">Log in</a></li>
-                        <li class="nav-item"><a class="btn btn-warning btn-sm ms-lg-2" asp-area="" asp-controller="Auth" asp-action="Register">Sign up</a></li>
-                    }
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" asp-area="" asp-controller="Products" asp-action="Index">All products</a></li>
                 </ul>
             </div>
+
+            <form id="ebaySearchForm" class="ebay-search" method="get" asp-area="" asp-controller="Products" asp-action="Index" role="search">
+                <svg class="icon search-ico"><use href="/images/icons.svg#search" /></svg>
+                <input type="search" name="keyword" value="@currentKeyword" maxlength="100" placeholder="Search for anything" aria-label="Search for anything" autocomplete="off" />
+                <svg class="icon camera-ico d-none d-md-block"><use href="/images/icons.svg#camera" /></svg>
+                <span class="search-sep d-none d-md-block"></span>
+                <select name="categoryId" aria-label="Select a category for search" class="d-none d-md-block">
+                    <option value="">All Categories</option>
+                    @foreach (var c in navCategories)
+                    {
+                        <option value="@c.Id" selected="@(currentCategory == c.Id.ToString())">@c.Name</option>
+                    }
+                </select>
+            </form>
+            <button type="submit" form="ebaySearchForm" class="ebay-search-btn">Search</button>
+            <a class="advanced-link d-none d-xl-block" asp-area="" asp-controller="Products" asp-action="Index">Advanced</a>
+        </div>
+    </div>
+
+    @* ------------------------------------------------ category bar ------------------------------------------------ *@
+    <nav class="ebay-catnav" aria-label="Categories">
+        <div class="ebay-container catnav-inner">
+            <a href="#">Saved</a>
+            @foreach (var c in navCategories)
+            {
+                <a asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@c.Id">@c.Name</a>
+            }
+            <a asp-area="" asp-controller="Products" asp-action="Index" asp-route-sortBy="price_asc">Deals</a>
         </div>
     </nav>
 </header>
 
-<main class="container flex-grow-1 py-4">
+<main class="ebay-container ebay-main flex-grow-1">
     @if (TempData["Success"] is string success)
     {
         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -90,10 +186,88 @@
     @RenderBody()
 </main>
 
-<footer class="bg-light border-top py-3 mt-auto">
-    <div class="container small text-muted d-flex flex-wrap justify-content-between">
-        <span>&copy; @DateTime.Now.Year CloneEbay - PRN222 project</span>
-        <span>Request id: @Context.TraceIdentifier</span>
+@* ------------------------------------------------ footer ------------------------------------------------ *@
+<footer class="ebay-footer">
+    <div class="ebay-container">
+        <div class="footer-grid">
+            <div>
+                <h6>Buy</h6>
+                <ul>
+                    <li><a asp-area="" asp-controller="Auth" asp-action="Register">Registration</a></li>
+                    <li><a href="#">Bidding &amp; buying help</a></li>
+                    <li><a asp-area="" asp-controller="Products" asp-action="Index">Stores</a></li>
+                    <li><a href="#">Creator Collections</a></li>
+                    <li><a href="#">CloneEbay for Charity</a></li>
+                    <li><a href="#">Charity Shop</a></li>
+                    <li><a href="#">Seasonal Sales and events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Sell</h6>
+                <ul>
+                    <li><a href="#">Start selling</a></li>
+                    <li><a href="#">How to sell</a></li>
+                    <li><a href="#">Business sellers</a></li>
+                    <li><a href="#">Affiliates</a></li>
+                </ul>
+                <h6 class="mt-4">Tools &amp; apps</h6>
+                <ul>
+                    <li><a href="#">Developers</a></li>
+                    <li><a href="#">Security center</a></li>
+                    <li><a href="#">Site map</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Stay connected</h6>
+                <ul>
+                    <li><a href="#" class="social"><svg class="icon icon-social"><use href="/images/icons.svg#facebook" /></svg> Facebook</a></li>
+                    <li><a href="#" class="social"><svg class="icon icon-social"><use href="/images/icons.svg#x-social" /></svg> X (Twitter)</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>About CloneEbay</h6>
+                <ul>
+                    <li><a href="#">Company info</a></li>
+                    <li><a href="#">News</a></li>
+                    <li><a href="#">Investors</a></li>
+                    <li><a href="#">Careers</a></li>
+                    <li><a href="#">Diversity &amp; Inclusion</a></li>
+                    <li><a href="#">Global Impact</a></li>
+                    <li><a href="#">Government relations</a></li>
+                    <li><a href="#">Advertise with us</a></li>
+                    <li><a href="#">Policies</a></li>
+                    <li><a href="#">Verified Rights Owner (VeRO) Program</a></li>
+                    <li><a href="#">Product Safety Tips</a></li>
+                </ul>
+            </div>
+            <div>
+                <h6>Help &amp; Contact</h6>
+                <ul>
+                    <li><a href="#">Seller Center</a></li>
+                    <li><a href="#">Contact Us</a></li>
+                    <li><a asp-area="" asp-controller="Returns" asp-action="Index">CloneEbay Returns</a></li>
+                    <li><a href="#">CloneEbay Money Back Guarantee</a></li>
+                </ul>
+                <h6 class="mt-4">Community</h6>
+                <ul>
+                    <li><a href="#">Announcements</a></li>
+                    <li><a href="#">CloneEbay Community</a></li>
+                    <li><a href="#">CloneEbay for Business Podcast</a></li>
+                </ul>
+                <h6 class="mt-4">CloneEbay Sites</h6>
+                <div class="site-select">
+                    <span class="flag" aria-hidden="true"></span>
+                    <span>United States</span>
+                    <svg class="icon icon-sm"><use href="/images/icons.svg#chevron-down" /></svg>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-legal">
+            Copyright &copy; @DateTime.Now.Year CloneEbay. All Rights Reserved.
+            <a href="#">Accessibility</a>, <a href="#">User Agreement</a>, <a href="#">Privacy</a>, <a href="#">Payments Terms of Use</a>, <a href="#">Cookies</a>
+            <span class="request-id">Request id: @Context.TraceIdentifier</span>
+        </div>
     </div>
 </footer>
 

@@ -64,4 +64,6 @@ public class CategoryItem
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public int ProductCount { get; set; }
+    /// <summary>Image of the newest visible product of the category (used by the home page tiles).</summary>
+    public string ImageUrl { get; set; } = "";
 }

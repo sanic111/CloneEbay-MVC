@@ -1,47 +1,176 @@
 @model HomeViewModel
 @{
-    ViewData["Title"] = "Home";
-}
-<div class="p-4 p-md-5 mb-4 rounded-3 hero text-white">
-    <h1 class="display-6 fw-bold">Find what you love</h1>
-    <p class="lead mb-3">Buy and sell almost anything on CloneEbay.</p>
-    <form class="row g-2" method="get" asp-area="" asp-controller="Products" asp-action="Index">
-        <div class="col-12 col-md-8">
-            <input type="search" name="keyword" class="form-control form-control-lg" placeholder="Search for anything" maxlength="100" />
-        </div>
-        <div class="col-12 col-md-4 d-grid">
-            <button class="btn btn-warning btn-lg" type="submit">Search</button>
-        </div>
-    </form>
-</div>
+    ViewData["Title"] = "Electronics, Fashion, Home & more";
+    var isAuth = User.Identity?.IsAuthenticated == true;
 
-@if (Model.Categories.Count > 0)
-{
-    <h5 class="mb-3">Shop by category</h5>
-    <div class="d-flex flex-wrap gap-2 mb-4">
-        @foreach (var c in Model.Categories)
+    int? CategoryId(string name) => Model.Categories.FirstOrDefault(c => c.Name == name)?.Id;
+
+    var dealsUrl = Url.Action("Index", "Products", new { sortBy = "price_asc" })!;
+    var electronicsUrl = Url.Action("Index", "Products", new { categoryId = CategoryId("Electronics") })!;
+    var fashionUrl = Url.Action("Index", "Products", new { categoryId = CategoryId("Fashion") })!;
+    var registerUrl = Url.Action("Register", "Auth")!;
+
+    // hero carousel slides (colours / texts only - the code words match the coupons of the seed data)
+    var slides = new[]
+    {
+        new { Bg = "#590000", Pill = "#ffe3e3", Fg = "#590000", Title = "Up to 20% off* year-end deals", Text = "Find gadgets, fashion and home favourites for your finishing touch.",
+              Button = "Save on deals", Url = dealsUrl, Badge = "Up to 20% off*", Code = "Code: SUMMER20", Terms = "*Min. spend $50. See terms.", Seeds = new[] { "lux1", "lux2", "lux3" } },
+        new { Bg = "#0b3d91", Pill = "#dbe8ff", Fg = "#0b3d91", Title = "Welcome gift: 10% off your first order", Text = "Create a free account and use the code at checkout.",
+              Button = "Join now", Url = isAuth ? dealsUrl : registerUrl, Badge = "10% off*", Code = "Code: WELCOME10", Terms = "*New members only. See terms.", Seeds = new[] { "welc1", "welc2", "welc3" } },
+        new { Bg = "#0e4d3a", Pill = "#d7f5e8", Fg = "#0e4d3a", Title = "The future in your hands", Text = "Headphones, keyboards, monitors and more from trusted sellers.",
+              Button = "Shop electronics", Url = electronicsUrl, Badge = "New arrivals", Code = "Fresh tech", Terms = "*While stocks last.", Seeds = new[] { "tech1", "tech2", "tech3" } },
+        new { Bg = "#4a1d6b", Pill = "#f0defc", Fg = "#4a1d6b", Title = "Style for every season", Text = "Jackets, bags and sneakers picked for you.",
+              Button = "Shop fashion", Url = fashionUrl, Badge = "Trending now", Code = "Fashion picks", Terms = "*Selection varies.", Seeds = new[] { "fash1", "fash2", "fash3" } }
+    };
+
+    var categoryTiles = new CategoryTilesViewModel
+    {
+        Title = "Shop by category",
+        Items = Model.Categories.OrderByDescending(c => c.ProductCount).ThenBy(c => c.Name).Take(6).ToList(),
+        ShowAllTile = true
+    };
+    var trendingTiles = new CategoryTilesViewModel
+    {
+        Title = "Trending on CloneEbay",
+        Items = Model.Categories.OrderBy(c => c.Name).Take(7).ToList(),
+        ShowAllTile = false
+    };
+}
+
+@* ------------------------------------------------ hero carousel ------------------------------------------------ *@
+<section id="heroCarousel" class="carousel slide hero" data-bs-ride="carousel" data-bs-interval="6000" aria-label="Featured offers">
+    <div class="carousel-inner">
+        @for (var i = 0; i < slides.Length; i++)
         {
-            <a class="btn btn-outline-secondary btn-sm" asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@c.Id">
-                @c.Name <span class="badge text-bg-light">@c.ProductCount</span>
-            </a>
+            var s = slides[i];
+            <div class="carousel-item @(i == 0 ? "active" : "")">
+                <div class="hero-slide" style="--hero-bg:@s.Bg;--hero-pill:@s.Pill;--hero-fg:@s.Fg">
+                    <div class="hero-text">
+                        <h1>@s.Title</h1>
+                        <p>@s.Text</p>
+                        <a class="hero-btn" href="@s.Url">@s.Button</a>
+                        <a class="hero-terms" href="#">@s.Terms</a>
+                    </div>
+                    <div class="hero-media">
+                        <div class="hero-badges">
+                            <span class="hero-badge hero-badge-outline">@s.Badge</span>
+                            <span class="hero-badge hero-badge-fill">@s.Code</span>
+                            <span class="hero-circle"><svg class="icon"><use href="/images/icons.svg#tag" /></svg></span>
+                            <span class="hero-circle"><svg class="icon"><use href="/images/icons.svg#hanger" /></svg></span>
+                        </div>
+                        <div class="hero-photos">
+                            @foreach (var seed in s.Seeds)
+                            {
+                                <img src="https://picsum.photos/seed/@seed/480/640" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
         }
     </div>
-}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0">Latest products</h5>
-    <a asp-area="" asp-controller="Products" asp-action="Index">See all</a>
-</div>
-@if (Model.Latest.Count == 0)
-{
-    <div class="alert alert-light border">No products yet. Run <code>database/03_seed_data.sql</code> to load sample data.</div>
-}
-else
-{
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
-        @foreach (var p in Model.Latest)
+    <div class="carousel-indicators hero-dots">
+        @for (var i = 0; i < slides.Length; i++)
         {
-            <div class="col"><partial name="_ProductCard" model="p" /></div>
+            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="@i" class="@(i == 0 ? "active" : "")"
+                    aria-current="@(i == 0 ? "true" : "false")" aria-label="Slide @(i + 1)"></button>
         }
     </div>
+    <div class="hero-controls">
+        <button type="button" class="hero-ctl" data-bs-target="#heroCarousel" data-bs-slide="prev" aria-label="Previous slide">
+            <svg class="icon"><use href="/images/icons.svg#chevron-left" /></svg>
+        </button>
+        <button type="button" class="hero-ctl" data-bs-target="#heroCarousel" data-bs-slide="next" aria-label="Next slide">
+            <svg class="icon"><use href="/images/icons.svg#chevron-right" /></svg>
+        </button>
+        <button type="button" class="hero-ctl hero-ctl-light" data-hero-toggle aria-label="Pause or play the slides">
+            <svg class="icon icon-pause"><use href="/images/icons.svg#pause" /></svg>
+            <svg class="icon icon-play d-none"><use href="/images/icons.svg#play" /></svg>
+        </button>
+    </div>
+</section>
+
+@* ------------------------------------------------ category tiles ------------------------------------------------ *@
+<partial name="_CategoryTiles" model="categoryTiles" />
+
+@* ------------------------------------------------ guarantee banner (orange) ------------------------------------------------ *@
+<section class="banner banner-orange">
+    <div>
+        <h2>CloneEbay Money Back Guarantee</h2>
+        <p>Get the item you ordered or get your money back, on virtually all items!</p>
+    </div>
+    <a class="banner-btn banner-btn-dark" asp-area="" asp-controller="Returns" asp-action="Index">Learn more</a>
+</section>
+
+@* ------------------------------------------------ perks banner (guests only) ------------------------------------------------ *@
+@if (!isAuth)
+{
+    <section class="banner banner-photo" style="--banner-img:url('https://picsum.photos/seed/perks/1800/600')">
+        <div class="banner-photo-text">
+            <h2>Don't miss out on insider perks</h2>
+            <p>What are you waiting for? Make the most of your account benefits.</p>
+            <a class="banner-btn banner-btn-light" asp-area="" asp-controller="Auth" asp-action="Login">Sign in</a>
+        </div>
+    </section>
 }
+
+@* ------------------------------------------------ today's deals ------------------------------------------------ *@
+<section class="home-section">
+    <h2 class="home-title mb-1">Today's Deals</h2>
+    <p class="home-sub">Fresh listings from our sellers</p>
+
+    @if (Model.Latest.Count == 0)
+    {
+        <div class="alert alert-light border">No products yet. Run <code>database/03_seed_data.sql</code> to load sample data.</div>
+    }
+    else
+    {
+        <div class="deals">
+            <button type="button" class="scroll-btn scroll-prev" data-scroll="-1" data-target="dealsTrack" aria-label="Previous">
+                <svg class="icon"><use href="/images/icons.svg#chevron-left" /></svg>
+            </button>
+            <div class="deals-track" id="dealsTrack">
+                @for (var i = 0; i < Model.Latest.Count; i++)
+                {
+                    var p = Model.Latest[i];
+                    <article class="deal">
+                        <div class="deal-img">
+                            <a asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@p.Id" tabindex="-1">
+                                <img src="@p.ImageUrl" alt="@p.Title" loading="lazy" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                            </a>
+                            <button type="button" class="heart" data-heart="@p.Id" aria-label="Add to watchlist" aria-pressed="false">
+                                <svg class="icon"><use href="/images/icons.svg#heart" /></svg>
+                            </button>
+                            @if (i % 3 == 2)
+                            {
+                                <div class="deal-promo">Up to 20% OFF: SUMMER20</div>
+                            }
+                        </div>
+                        <a class="deal-title" asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@p.Id">@p.Title</a>
+                        <div class="deal-price">@UiHelpers.Money(p.Price)</div>
+                        @if (p.ReviewCount > 0)
+                        {
+                            <div class="deal-rating">@UiHelpers.Stars(p.AverageRating) <span>(@p.ReviewCount)</span></div>
+                        }
+                    </article>
+                }
+            </div>
+            <button type="button" class="scroll-btn scroll-next" data-scroll="1" data-target="dealsTrack" aria-label="Next">
+                <svg class="icon"><use href="/images/icons.svg#chevron-right" /></svg>
+            </button>
+        </div>
+    }
+</section>
+
+@* ------------------------------------------------ trending ------------------------------------------------ *@
+<partial name="_CategoryTiles" model="trendingTiles" />
+
+@* ------------------------------------------------ guarantee banner (photo) ------------------------------------------------ *@
+<section class="banner banner-photo banner-grey" style="--banner-img:url('https://picsum.photos/seed/guarantee/1800/600')">
+    <div class="banner-photo-text">
+        <h2>CloneEbay Money Back Guarantee</h2>
+        <p>Get the item you ordered or get your money back, on virtually all items.</p>
+        <a class="banner-btn banner-btn-light" asp-area="" asp-controller="Returns" asp-action="Index">Learn more</a>
+    </div>
+</section>
