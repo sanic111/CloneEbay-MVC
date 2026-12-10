@@ -74,6 +74,8 @@ Quy ước: cột DB là camelCase (`userId`), property C# là PascalCase (`User
 | Danh sách sản phẩm | `ProductsController.Index`: phân trang trong SQL (`Skip/Take`), lọc theo danh mục, khoảng giá, tên; sắp xếp; input được chuẩn hóa ở `ProductService` (page, pageSize ≤ 48, whitelist sort). |
 | Chi tiết sản phẩm | `ProductsController.Details`: ảnh (gallery), mô tả, người bán + tên store, tồn kho, điểm trung bình, danh sách đánh giá, sản phẩm liên quan. |
 
+**Giao diện:** header / footer (layout chung) và trang chủ được dựng theo bố cục trang chủ eBay: thanh tiện ích, ô tìm kiếm bo tròn có chọn danh mục, thanh danh mục, banner carousel (có nút tạm dừng), các ô danh mục (ảnh lấy từ sản phẩm mới nhất của danh mục), banner Money Back Guarantee, băng chuyền *Today's Deals* kèm nút tim (lưu trên trình duyệt), *Trending*, footer 5 cột. Logo là chữ màu tự dựng, ảnh banner lấy từ `picsum.photos`; muốn đổi logo/ảnh thì sửa `Views/Shared/_Layout.cshtml` và `Views/Home/Index.cshtml`.
+
 **Định dạng cột `Product.images`:** một chuỗi, hoặc JSON array `["url1","url2"]`, hoặc các url ngăn cách bởi `;`. Chỉ nhận `http(s)` và đường dẫn tương đối (`javascript:`, `data:` bị loại).
 
 ### Yêu cầu phi chức năng của Buyer (nền tảng chung)

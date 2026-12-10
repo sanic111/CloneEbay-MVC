@@ -26,7 +26,7 @@ public class HomeController : Controller
         return View(new HomeViewModel
         {
             Categories = _categories.GetAll(),
-            Latest = _products.GetLatest(8)
+            Latest = _products.GetLatest(12)
         });
     }
 
