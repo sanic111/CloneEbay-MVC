@@ -1,0 +1,36 @@
+﻿@model bool
+<div data-address-manager data-checkout="@(Model ? "true" : "false")">
+    <div class="alert alert-danger d-none" role="alert" data-address-error></div>
+    @if (Model)
+    {
+        <input type="hidden" id="SelectedAddressId" name="AddressId" value="" />
+        <div data-selected-address class="shipping-selected" aria-live="polite">Loading shipping address...</div>
+        <button type="button" class="buyer-text-button" data-bs-toggle="modal" data-bs-target="#addressPicker">Change</button>
+    }
+    <div class="modal fade" id="addressPicker" tabindex="-1" aria-labelledby="addressPickerTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shipping-modal">
+                <div class="modal-header"><h2 class="modal-title fs-5" id="addressPickerTitle">Shipping addresses</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" role="alert" data-address-error></div>
+                    <div data-address-list></div>
+                    <button type="button" class="buyer-outline" data-address-add>Add a new address</button>
+                    <button type="button" class="buyer-primary" data-address-choose>Ship to this address</button>
+                    <form asp-controller="Addresses" asp-action="Save" method="post" data-address-form class="d-none">
+                        <h3 class="fs-5" data-address-form-title>Add a new address</h3>
+                        <input type="hidden" name="Id" value="0" />
+                        <partial name="_ShippingFields" />
+                        <label class="mt-3 d-flex align-items-center gap-2"><input type="checkbox" name="IsDefault" value="true" /> Make this my primary shipping address</label>
+                        <button type="submit" class="buyer-primary mt-3">Save address</button>
+                        <button type="button" class="buyer-text-button" data-address-cancel>Cancel</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (!Model)
+    {
+        <div data-address-book aria-live="polite">Loading addresses...</div>
+        <button type="button" class="buyer-outline mt-3" data-bs-toggle="modal" data-bs-target="#addressPicker">Manage shipping addresses</button>
+    }
+</div>

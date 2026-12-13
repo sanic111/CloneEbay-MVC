@@ -7,6 +7,7 @@ namespace Services;
 public interface IOrderService
 {
     ServiceResult<Order> PlaceOrder(int buyerId, int addressId, string? couponCode);
+    ServiceResult<Order> PlaceOrder(int? buyerId, PlaceOrderRequest request);
     List<Order> GetOrderHistory(int buyerId);
     Order? GetOrderDetail(int buyerId, int orderId);
 }

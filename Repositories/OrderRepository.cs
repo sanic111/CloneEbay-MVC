@@ -1,10 +1,13 @@
 using BusinessObjects.Models;
+using BusinessObjects.DTOs;
 using DataAccessLayer;
 
 namespace Repositories;
 
 public class OrderRepository : IOrderRepository
 {
+    public (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false)
+        => OrderDAO.Instance.CreatePending(buyerId, request, useCurrentCart);
     public List<Order> GetAll() => OrderDAO.Instance.GetAll();
     public Order? GetById(int id) => OrderDAO.Instance.GetById(id);
     public Order Add(Order entity) => OrderDAO.Instance.Add(entity);

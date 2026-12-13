@@ -7,6 +7,7 @@ namespace Services;
 public interface ICartService
 {
     List<CartItem> GetServerCart(int userId);
+    List<CartLine> Quote(List<CartInput> items);
     ServiceResult AddItem(int userId, int productId, int quantity);
     ServiceResult UpdateQuantity(int userId, int productId, int quantity);
     ServiceResult RemoveItem(int userId, int productId);
