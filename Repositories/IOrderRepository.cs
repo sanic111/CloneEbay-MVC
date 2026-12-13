@@ -1,8 +1,9 @@
 using BusinessObjects.Models;
+using BusinessObjects.DTOs;
 
 namespace Repositories;
 
 public interface IOrderRepository : IBaseRepository<Order>
 {
-    // TODO(Member 3): declare Order-specific queries here and implement them in OrderRepository.
+    (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false);
 }

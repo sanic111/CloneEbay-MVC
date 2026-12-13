@@ -4,5 +4,8 @@ namespace Repositories;
 
 public interface IAddressRepository : IBaseRepository<Address>
 {
-    // TODO(Member 3): declare Address-specific queries here and implement them in AddressRepository.
+    List<Address> GetByUser(int userId);
+    string? SaveForUser(int userId, Address address);
+    string? SetDefaultForUser(int userId, int addressId);
+    string? DeleteForUser(int userId, int addressId);
 }

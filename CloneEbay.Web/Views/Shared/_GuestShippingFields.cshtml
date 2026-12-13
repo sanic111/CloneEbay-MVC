@@ -1,0 +1,43 @@
+﻿<div class="shipping-fields guest-fields">
+    <label class="shipping-field shipping-select">
+        <span>Country or region</span>
+        <select name="Country" autocomplete="country-name" required>
+            <option value="Vietnam">Vietnam</option>
+            <option value="United States">United States</option>
+            <option value="United Kingdom">United Kingdom</option>
+            <option value="Canada">Canada</option>
+            <option value="Australia">Australia</option>
+            <option value="Japan">Japan</option>
+            <option value="South Korea">South Korea</option>
+            <option value="Singapore">Singapore</option>
+        </select>
+    </label>
+    <div class="shipping-pair">
+        <label class="shipping-field"><span class="visually-hidden">First name</span><input name="firstName" placeholder="First name" autocomplete="given-name" required maxlength="50" /></label>
+        <label class="shipping-field"><span class="visually-hidden">Last name</span><input name="lastName" placeholder="Last name" autocomplete="family-name" required maxlength="50" /></label>
+    </div>
+    <div class="shipping-pair">
+        <label class="shipping-field"><span class="visually-hidden">Street address</span><input name="street" placeholder="Street address" autocomplete="address-line1" required maxlength="100" /></label>
+        <label class="shipping-field"><span class="visually-hidden">Street address 2 (optional)</span><input name="street2" placeholder="Street address 2 (optional)" autocomplete="address-line2" maxlength="100" /></label>
+    </div>
+    <div class="shipping-triple">
+        <label class="shipping-field"><span class="visually-hidden">City</span><input name="City" placeholder="City" autocomplete="address-level2" required maxlength="50" /></label>
+        <label class="shipping-field"><span class="visually-hidden">State / Province / Region</span><input name="State" placeholder="State/Province/Region" autocomplete="address-level1" maxlength="50" /></label>
+        <label class="shipping-field"><span class="visually-hidden">ZIP code</span><input name="postalCode" placeholder="ZIP code" autocomplete="postal-code" required maxlength="20" /></label>
+    </div>
+    <div class="shipping-phone">
+        <label class="shipping-field shipping-select">
+            <span>Country Code</span>
+            <select name="countryCode" autocomplete="tel-country-code" required>
+                <option value="+84">Vietnam +84</option>
+                <option value="+1">US / Canada +1</option>
+                <option value="+44">UK +44</option>
+                <option value="+61">Australia +61</option>
+                <option value="+81">Japan +81</option>
+                <option value="+82">South Korea +82</option>
+                <option value="+65">Singapore +65</option>
+            </select>
+        </label>
+        <div><label class="shipping-field"><span class="visually-hidden">Phone number (required)</span><input name="phoneNumber" type="tel" placeholder="Phone number (required)" autocomplete="tel-national" required maxlength="16" /></label><p class="shipping-note">We only use this number if there's a shipping issue.</p></div>
+    </div>
+</div>

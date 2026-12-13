@@ -1,0 +1,79 @@
+﻿@model CheckoutStartViewModel
+@{
+    ViewData["Title"] = "Checkout";
+    var returnUrl = Url.Action("Index", "Checkout", new { productId = Model.ProductId, quantity = Model.Quantity });
+}
+<section class="buyer-cart checkout-review" data-cart-page="checkout" data-product-id="@Model.ProductId" data-quantity="@Model.Quantity" data-request-id="@System.Guid.NewGuid()" data-guest="@(Model.IsGuest ? "true" : "false")">
+    <h1 class="visually-hidden">Checkout</h1>
+    <div class="alert alert-danger d-none" role="alert" data-cart-error></div>
+    <noscript><p>Enable JavaScript to review checkout items.</p></noscript>
+    <div class="buyer-columns checkout-columns">
+        <div>
+            @if (Model.ShowChoice)
+            {
+                <div class="buyer-panel buyer-choice">
+                    <h2>How would you like to check out?</h2>
+                    <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@returnUrl" class="buyer-primary buyer-disabled" data-checkout-link>Sign in to checkout</a>
+                    <a asp-action="Index" asp-route-productId="@Model.ProductId" asp-route-quantity="@Model.Quantity" asp-route-guest="true" class="buyer-outline buyer-disabled" data-checkout-link data-guest-checkout-link>Check out as guest</a>
+                </div>
+            }
+            <h2 class="checkout-heading">Review order</h2>
+            <div data-cart-lines aria-live="polite">Loading items...</div>
+            @if (!Model.ShowChoice)
+            {
+                <section class="checkout-section" aria-labelledby="shipToHeading">
+                    <h2 class="checkout-heading" id="shipToHeading">Ship to</h2>
+                    @if (Model.IsGuest)
+                    {
+                        <form asp-controller="Checkout" asp-action="ValidateGuestAddress" method="post" data-guest-address-form class="guest-shipping-form">
+                            <label class="shipping-field shipping-email"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
+                            <p class="text-muted small">We'll send your order confirmation after checkout.</p>
+                            <partial name="_GuestShippingFields" />
+                            <div data-guest-address-status class="mt-3" role="status"></div>
+                            <button type="submit" class="buyer-primary mt-3">Continue</button>
+                        </form>
+                        <div class="buyer-panel d-none" data-guest-address-review>
+                            <div data-guest-address-summary></div>
+                            <button type="button" class="buyer-text-button mt-3" data-guest-address-change>Change</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="buyer-panel"><partial name="_AddressManager" model="true" /></div>
+                    }
+                </section>
+                <section class="checkout-section checkout-payment" aria-labelledby="paymentHeading">
+                    <h2 class="checkout-heading" id="paymentHeading">Payment</h2>
+                    <fieldset disabled class="checkout-payment-options" aria-label="Payment options not available yet">
+                        <button type="button" class="checkout-payment-option">PayPal</button>
+                        <button type="button" class="checkout-payment-option">Debit or credit card<br /><small>VISA &nbsp; Mastercard &nbsp; American Express</small></button>
+                        <button type="button" class="checkout-payment-option">PayPal Credit</button>
+                    </fieldset>
+                </section>
+            }
+        </div>
+        <aside class="buyer-summary checkout-summary">
+            <h2 class="checkout-heading">Order Summary</h2>
+            <div class="buyer-total"><span>Item (<span data-checkout-item-count>0</span>)</span><strong data-cart-subtotal>$0.00</strong></div>
+            <details class="checkout-coupon">
+                <summary>Add a coupon code</summary>
+                <div class="checkout-coupon-entry"><input class="form-control" placeholder="Enter coupon code" aria-label="Coupon code" /><button type="button" class="buyer-outline" disabled>Apply</button></div>
+                <small class="text-muted">Coupon application is not available yet.</small>
+            </details>
+            <hr />
+            <div class="buyer-total checkout-estimate"><strong>Estimated total</strong><strong data-cart-subtotal>$0.00</strong></div>
+            <button type="button" class="buyer-primary checkout-confirm" disabled>Confirm and pay</button>
+            <p class="text-muted small mb-0 mt-3">Shipping, discounts and payment are not calculated in this phase.</p>
+            @if (!Model.ShowChoice && Model.EnableTestOrder)
+            {
+                <hr />
+                <p class="small text-muted">Development test only: create an unpaid order and reserve stock. No payment is collected.</p>
+                <button type="button" class="buyer-outline" data-place-order disabled>Place order (test)</button>
+                <div class="mt-3" role="status" data-order-result></div>
+            }
+        </aside>
+    </div>
+</section>
+@section Scripts {
+    <script src="~/js/addresses.js" asp-append-version="true"></script>
+}

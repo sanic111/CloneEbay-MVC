@@ -12,4 +12,6 @@ public class Order
     public string? Status { get; set; }
     public decimal? DiscountAmount { get; set; }
     public string? CouponCode { get; set; }
+    public string? GuestEmail { get; set; }
+    public Guid? CheckoutRequestId { get; set; }
 }
