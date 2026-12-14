@@ -1,31 +1,63 @@
-using BusinessObjects.Constants;
+using CloneEbay.Web.Helpers;
 using CloneEbay.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Services;
 
 namespace CloneEbay.Web.Controllers;
 
-/// <summary>SKELETON - owner: Member 4. Replace the Todo view with real actions / views.</summary>
+/// <summary>Simulated PayPal / COD payment flow for pending buyer orders (Member 4).</summary>
 [Authorize]
 public class PaymentsController : Controller
 {
-    public IActionResult Index()
+    private readonly IPaymentService _paymentService;
+    private readonly IOrderService _orderService;
+
+    public PaymentsController(IPaymentService paymentService, IOrderService orderService)
     {
-        return View("~/Views/Shared/Todo.cshtml", new TodoViewModel
+        _paymentService = paymentService;
+        _orderService = orderService;
+    }
+
+    [HttpGet]
+    public IActionResult Index(int? orderId = null)
+    {
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+
+        var orders = _orderService.GetOrderHistory(userId);
+        var pendingOrders = orders
+            .Where(o => string.Equals(o.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var selectedOrder = orderId.HasValue
+            ? _orderService.GetOrderDetail(userId, orderId.Value)
+            : pendingOrders.FirstOrDefault();
+
+        var vm = new PaymentPageViewModel
         {
-            Title = "Payment",
-            Owner = "Member 4",
-            Requirements = new List<string>
-            {
-            "Pay an order by PayPal (simulated) or COD",
-            "Payment must be confirmed in <= 2 seconds",
-            "Log the transaction id of every payment"
-            },
-            Hints = new List<string>
-            {
-            "Service: Services/Skeleton/IPaymentService.cs (already registered in DependencyInjection.cs)",
-            "Use the IPaymentGateway implementations in Services/Integration"
-            }
-        });
+            SelectedOrder = selectedOrder,
+            PendingOrders = pendingOrders,
+            PaymentHistory = _paymentService.GetByUser(userId)
+        };
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult Pay(int orderId, string method)
+    {
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+
+        var result = _paymentService.Pay(orderId, userId, method);
+        if (!result.Success)
+        {
+            TempData["Error"] = result.Message;
+            return RedirectToAction(nameof(Index), new { orderId });
+        }
+
+        TempData["Success"] = $"{result.Message} Transaction ID: {result.Data?.TransactionId}";
+        return RedirectToAction("Details", "Orders", new { id = orderId });
     }
 }
