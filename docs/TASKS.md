@@ -22,10 +22,10 @@ Ký hiệu: ✅ đã làm · 🟡 khung (placeholder + interface, chưa có logi
 
 **Điểm tích hợp:** hiện có nút `Place order (test)` chỉ trong Development, tạo đơn Pending thật và giữ tồn kho, không tạo Payment. Chưa hỗ trợ đấu giá. Xem bàn giao bên dưới.
 
-### Thành viên 4 – Thanh toán, lịch sử, hoàn trả  🟡
-- [ ] Thanh toán giả lập PayPal / COD (`IPaymentService` + `IPaymentGateway` trong `Services/Integration`, ghi transaction id)
-- [ ] Xem lịch sử đơn hàng: trạng thái, chi tiết từng đơn (`OrdersController`)
-- [ ] Gửi yêu cầu hoàn trả đơn hàng (`IReturnRequestService`, `ReturnsController`)
+### Thành viên 4 – Thanh toán, lịch sử, hoàn trả  ✅
+- [x] Thanh toán giả lập PayPal / COD (`IPaymentService` + `IPaymentGateway` trong `Services/Integration`, ghi transaction id, nối nút `Confirm and pay` trên Checkout, bỏ nút test)
+- [x] Xem lịch sử đơn hàng: trạng thái, chi tiết từng đơn (`OrdersController`, đọc giá snapshot `OrderItem.UnitPrice` và địa chỉ snapshot `Order.AddressId`, hỗ trợ hủy đơn `Pending` hoàn kho 1 lần trong transaction)
+- [x] Gửi yêu cầu hoàn trả đơn hàng (`IReturnRequestService`, `ReturnsController`, chỉ cho phép đơn `Delivered` và chống gửi trùng)
 
 ### Thành viên 5 – Review, Coupon, Thông báo, phi chức năng  🟡
 - [ ] Gửi đánh giá sản phẩm (sao + bình luận) – chỉ sau khi đơn đã giao (`IReviewService`)
