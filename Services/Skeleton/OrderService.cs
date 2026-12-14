@@ -10,14 +10,28 @@ public class OrderService : IOrderService
 {
     private readonly IOrderRepository _orderRepository;
     private readonly IOrderItemRepository _orderItemRepository;
-
     private readonly IAddressService _addresses;
+    private readonly IAddressRepository? _addressRepository;
+    private readonly IPaymentRepository? _paymentRepository;
+    private readonly IShippingInfoRepository? _shippingInfoRepository;
+    private readonly IReturnRequestRepository? _returnRequestRepository;
 
-    public OrderService(IOrderRepository orderRepository, IOrderItemRepository orderItemRepository, IAddressService addresses)
+    public OrderService(
+        IOrderRepository orderRepository,
+        IOrderItemRepository orderItemRepository,
+        IAddressService addresses,
+        IAddressRepository? addressRepository = null,
+        IPaymentRepository? paymentRepository = null,
+        IShippingInfoRepository? shippingInfoRepository = null,
+        IReturnRequestRepository? returnRequestRepository = null)
     {
         _orderRepository = orderRepository;
         _orderItemRepository = orderItemRepository;
         _addresses = addresses;
+        _addressRepository = addressRepository;
+        _paymentRepository = paymentRepository;
+        _shippingInfoRepository = shippingInfoRepository;
+        _returnRequestRepository = returnRequestRepository;
     }
 
     // Existing interface remains callable by Member 4. This overload buys the current server cart.
@@ -56,8 +70,35 @@ public class OrderService : IOrderService
         ? ServiceResult<Order>.Fail(result.Error) : ServiceResult<Order>.Ok(result.Order, "Order created. Payment is pending.");
 
     public List<Order> GetOrderHistory(int buyerId)
-        => throw new NotImplementedException("TODO (Member 3 / 4): implement GetOrderHistory");
+        => buyerId <= 0 ? new List<Order>() : _orderRepository.GetByBuyer(buyerId);
 
     public Order? GetOrderDetail(int buyerId, int orderId)
-        => throw new NotImplementedException("TODO (Member 3 / 4): implement GetOrderDetail");
+        => buyerId <= 0 || orderId <= 0 ? null : _orderRepository.GetByIdForBuyer(orderId, buyerId);
+
+    public OrderDetailDto? GetOrderFullDetail(int buyerId, int orderId)
+    {
+        var order = GetOrderDetail(buyerId, orderId);
+        if (order == null) return null;
+
+        return new OrderDetailDto
+        {
+            Order = order,
+            Items = _orderItemRepository.GetDetailsByOrderId(order.Id),
+            ShippingAddress = order.AddressId.HasValue ? _addressRepository?.GetById(order.AddressId.Value) : null,
+            Payment = _paymentRepository?.GetByOrderId(order.Id),
+            ShippingInfo = _shippingInfoRepository?.GetByOrderId(order.Id),
+            ReturnRequest = _returnRequestRepository?.GetByOrderId(order.Id, buyerId)
+        };
+    }
+
+    public ServiceResult CancelPendingOrder(int buyerId, int orderId)
+    {
+        if (buyerId <= 0 || orderId <= 0)
+            return ServiceResult.Fail("Invalid order or user.");
+
+        var (success, error) = _orderRepository.CancelPending(orderId, buyerId);
+        return success
+            ? ServiceResult.Ok($"Order #{orderId} has been cancelled and reserved stock restored.")
+            : ServiceResult.Fail(error);
+    }
 }

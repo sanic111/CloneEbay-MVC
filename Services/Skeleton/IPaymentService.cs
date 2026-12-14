@@ -7,4 +7,7 @@ namespace Services;
 public interface IPaymentService
 {
     ServiceResult<Payment> Pay(int orderId, int userId, string method);
+    ServiceResult<Payment> PayForGuest(int orderId, Guid checkoutRequestId, string method);
+    List<Payment> GetByUser(int userId);
+    Payment? GetByOrder(int orderId, int userId);
 }

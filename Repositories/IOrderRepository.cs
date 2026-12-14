@@ -6,4 +6,9 @@ namespace Repositories;
 public interface IOrderRepository : IBaseRepository<Order>
 {
     (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false);
+    List<Order> GetByBuyer(int buyerId);
+    Order? GetByIdForBuyer(int orderId, int buyerId);
+    Order? GetByIdForGuest(int orderId, Guid checkoutRequestId);
+    bool UpdateStatus(int orderId, string status);
+    (bool Success, string Error) CancelPending(int orderId, int buyerId);
 }
