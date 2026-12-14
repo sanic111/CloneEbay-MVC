@@ -82,6 +82,10 @@
                             @if (isAuth)
                             {
                                 <li><a class="dropdown-item" asp-area="" asp-controller="Orders" asp-action="Index">My orders</a></li>
+                                @if (User.IsInRole(Roles.Buyer))
+                                {
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="BuyingActivity" asp-action="Index">Bids / Offers</a></li>
+                                }
                                 <li><a class="dropdown-item" asp-area="" asp-controller="Returns" asp-action="Index">Return requests</a></li>
                                 <li><a class="dropdown-item" asp-area="" asp-controller="Reviews" asp-action="Index">My reviews</a></li>
                                 <li><a class="dropdown-item" asp-area="" asp-controller="Addresses" asp-action="Index">Addresses</a></li>

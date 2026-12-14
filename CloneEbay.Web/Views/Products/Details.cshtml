@@ -4,6 +4,12 @@
     ViewData["Title"] = p.Title;
     var images = p.Images.Count > 0 ? p.Images : new List<string> { BusinessObjects.Helpers.ImageHelper.Placeholder };
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    // New demo auctions use UTC. Do not treat opening price as current bid.
+    var auctionOpen = p.IsAuction && p.Stock == 1 && !p.AuctionClosed &&
+        p.AuctionEndTime.HasValue && p.AuctionEndTime.Value > DateTime.UtcNow;
+    var hybridAvailable = auctionOpen && p.BuyItNowPrice.HasValue && p.BidCount == 0;
+    var signedIn = User.GetUserId() > 0;
+    var canBidAccount = signedIn && User.IsInRole(Roles.Buyer) && User.GetUserId() != p.SellerId;
 }
 
 <nav aria-label="breadcrumb">
@@ -44,7 +50,33 @@
             </span>
         </div>
 
-        <div class="display-6 fw-bold mb-3">@UiHelpers.Money(p.Price)</div>
+        @if (p.IsAuction)
+        {
+            <div data-auction-status-url="@Url.Action("Status", "Auctions", new { productId = p.Id })">
+                <div class="text-muted small" data-bid-label>@(p.BidCount > 0 ? "Current bid:" : "Starting bid:")</div>
+                <div class="display-6 fw-bold mb-1" data-current-bid>@UiHelpers.Money(p.CurrentBid ?? p.Price)</div>
+                <button type="button" class="btn btn-link px-0 small" data-bs-toggle="modal" data-bs-target="#bidHistoryModal"><span data-bid-count>@p.BidCount</span> bid(s)</button>
+                <div class="fw-semibold mb-2" data-my-bid-status aria-live="polite"></div>
+                <div class="small text-muted mb-2" data-reserve-status></div>
+                <div class="small text-muted mb-3" data-my-maximum></div>
+                <div class="small text-danger mb-2" data-bid-refresh-error role="status"></div>
+            </div>
+            <div class="modal fade" id="bidHistoryModal" tabindex="-1" aria-labelledby="bidHistoryTitle" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header"><h2 class="modal-title h5" id="bidHistoryTitle">Bid history</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                        <div class="modal-body">
+                            <p class="small text-muted">Recent public price changes. Maximum bids are private.</p>
+                            <table class="table table-sm"><thead><tr><th>Leading bidder</th><th>Price</th><th>Time</th></tr></thead><tbody data-bid-history></tbody></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="display-6 fw-bold mb-3">@UiHelpers.Money(p.Price)</div>
+        }
 
         <dl class="row mb-3">
             <dt class="col-4">Category</dt>
@@ -73,61 +105,136 @@
 
             @if (p.IsAuction)
             {
-                <dt class="col-4">Auction</dt>
+                <dt class="col-4">Time left</dt>
                 <dd class="col-8">
-                    <span class="badge text-bg-info">Auction</span>
-                    @if (p.AuctionEndTime.HasValue)
+                    @if (auctionOpen)
                     {
-                        <span class="small text-muted">ends @p.AuctionEndTime.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                        <span class="fw-semibold text-danger" data-auction-countdown="@(DateTime.SpecifyKind(p.AuctionEndTime!.Value, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture))">Calculating...</span>
+                        <div class="small text-muted">Ends @p.AuctionEndTime.Value.ToString("dd/MM/yyyy HH:mm") UTC</div>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Auction unavailable or ended</span>
                     }
                 </dd>
             }
         </dl>
 
-        <form asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="buyer-product-actions" data-add-cart>
-            <input type="hidden" name="productId" value="@p.Id" />
-            <input type="hidden" name="returnUrl" value="@returnUrl" />
-            <div class="d-flex align-items-center gap-3 mb-3">
-                <label for="buyQuantity">Quantity:</label>
-                <input id="buyQuantity" type="number" name="quantity" value="1" min="1" max="@(Math.Max(p.Stock, 1))" class="form-control buyer-quantity" />
-                <span class="text-muted small">@p.Stock available</span>
+        @if (p.IsAuction)
+        {
+            <div class="buyer-product-actions">
+                @if (auctionOpen)
+                {
+                    if (canBidAccount)
+                    {
+                        <button type="button" class="buyer-primary" data-auction-action data-bs-toggle="modal" data-bs-target="#bidPreviewModal">Place bid</button>
+                    }
+                    else if (!signedIn)
+                    {
+                        <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@returnUrl" class="buyer-primary" data-auction-action>Place bid</a>
+                        <p class="small text-muted mb-0">Sign in to place a bid.</p>
+                    }
+                    if (hybridAvailable)
+                    {
+                        <div data-hybrid-option>
+                            <div class="mt-2 text-muted small">Buy It Now price:</div>
+                            <div class="h4 mb-1">@UiHelpers.Money(p.BuyItNowPrice!.Value)</div>
+                            <button type="button" class="buyer-outline" data-auction-action data-bs-toggle="modal" data-bs-target="#auctionBuyPreviewModal">Buy It Now</button>
+                        </div>
+                    }
+                    else if (p.BuyItNowPrice.HasValue && p.BidCount > 0)
+                    {
+                        <p class="small text-muted mb-0">Buy It Now is no longer available after a bid.</p>
+                    }
+                }
+                <button type="button" class="buyer-outline" data-heart="@p.Id" aria-pressed="false">♡ Add to Watchlist</button>
             </div>
-            <button type="submit" asp-controller="Checkout" asp-action="BuyNow" class="buyer-primary" data-buy-now disabled="@(p.Stock <= 0 || p.IsAuction)">Buy It Now</button>
-            <button type="submit" class="buyer-outline" data-add-button disabled="@(p.Stock <= 0 || p.IsAuction)">Add to cart</button>
-            <a asp-area="" asp-controller="Cart" asp-action="Index" class="buyer-outline d-none" data-see-cart>See in cart</a>
-            <button type="button" class="buyer-outline" data-heart="@p.Id" aria-pressed="false">♡ Add to Watchlist</button>
-            <div class="alert alert-danger d-none mt-2" role="alert" data-cart-error></div>
-            @if (User.GetUserId() <= 0)
+            if (auctionOpen && canBidAccount)
             {
-                <div class="modal fade buyer-buy-now-modal" id="buyNowModal" tabindex="-1"
-                     aria-labelledby="buyNowModalTitle" aria-hidden="true">
+                <div class="modal fade" id="bidPreviewModal" tabindex="-1" aria-labelledby="bidPreviewTitle" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
                         <div class="modal-content">
-                            <button type="button" class="btn-close buyer-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            <div class="modal-body buyer-modal-body">
-                                <h2 id="buyNowModalTitle" class="visually-hidden">Choose how to check out</h2>
-                                <div class="buyer-modal-product">
-                                    <img src="@images[0]" alt="@p.Title" class="buyer-modal-image"
-                                         onerror="this.onerror=null;this.src='/images/no-image.svg';" />
-                                    <div class="buyer-modal-title">@p.Title</div>
-                                </div>
-                                <div class="buyer-modal-actions">
-                                    <button type="submit" asp-controller="Checkout" asp-action="BuyNow" name="checkoutMode" value="signin" class="buyer-modal-signin">Sign in to check out</button>
-                                    @if (p.Price < 5000m)
-                                    {
-                                        <button type="submit" asp-controller="Checkout" asp-action="BuyNow" name="checkoutMode" value="guest" class="buyer-modal-guest">Check out as guest</button>
-                                    }
-                                    else
-                                    {
-                                        <p class="text-muted text-center mt-3 mb-0">Please sign in to purchase items priced at $5,000 or more.</p>
-                                    }
-                                </div>
+                            <div class="modal-header"><h2 class="modal-title h5" id="bidPreviewTitle">Place your bid</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                            <div class="modal-body">
+                                <div class="d-flex gap-3 mb-3"><img src="@images[0]" width="90" height="90" class="object-fit-contain rounded" alt="@p.Title" /><div><strong>@p.Title</strong><div>Current price: <span data-modal-current-bid>@UiHelpers.Money(p.CurrentBid ?? p.Price)</span></div></div></div>
+                                <form asp-controller="Auctions" asp-action="PlaceBid" method="post" data-place-bid-form>
+                                    <input type="hidden" name="productId" value="@p.Id" />
+                                    <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
+                                    <label for="maximumBidPreview" class="form-label">Enter your maximum bid (USD)</label>
+                                    <input type="number" class="form-control" id="maximumBidPreview" name="maximumBid" min="@p.Price.ToString(CultureInfo.InvariantCulture)" max="99999999.99" step="0.01" required />
+                                    <p class="small text-muted mt-2" data-minimum-bid>Checking minimum bid...</p>
+                                    <p class="small text-muted">Your maximum bid will remain private. We bid on your behalf up to your limit.</p>
+                                    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="commitment" value="true" id="bidCommitment" required /><label class="form-check-label" for="bidCommitment">I agree to purchase this item if I win.</label></div>
+                                    <button type="submit" class="buyer-primary w-100" data-submit-bid disabled>Place bid</button>
+                                </form>
                             </div>
                         </div>
                     </div>
                 </div>
             }
-        </form>
+            if (hybridAvailable)
+            {
+                <div class="modal fade" id="auctionBuyPreviewModal" tabindex="-1" aria-labelledby="auctionBuyPreviewTitle" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header"><h2 class="modal-title h5" id="auctionBuyPreviewTitle">Buy It Now</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                            <div class="modal-body"><div class="d-flex gap-3 mb-3"><img src="@images[0]" width="90" height="90" class="object-fit-contain rounded" alt="@p.Title" /><div><strong>@p.Title</strong><div>@UiHelpers.Money(p.BuyItNowPrice!.Value)</div></div></div><a class="buyer-primary w-100" asp-controller="Checkout" asp-action="Index" asp-route-productId="@p.Id" asp-route-purchaseType="AuctionBuyItNow">@(signedIn ? "Go to checkout" : "Sign in to checkout")</a><p class="small text-muted mt-2 mb-0">Buy It Now is subject to availability until the order is placed.</p></div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <form asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="buyer-product-actions" data-add-cart>
+                <input type="hidden" name="productId" value="@p.Id" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <label for="buyQuantity">Quantity:</label>
+                    <input id="buyQuantity" type="number" name="quantity" value="1" min="1" max="@(Math.Max(p.Stock, 1))" class="form-control buyer-quantity" />
+                    <span class="text-muted small">@p.Stock available</span>
+                </div>
+                <button type="submit" asp-controller="Checkout" asp-action="BuyNow" class="buyer-primary" data-buy-now disabled="@(p.Stock <= 0 || p.IsAuction)">Buy It Now</button>
+                <button type="submit" class="buyer-outline" data-add-button disabled="@(p.Stock <= 0 || p.IsAuction)">Add to cart</button>
+                <a asp-area="" asp-controller="Cart" asp-action="Index" class="buyer-outline d-none" data-see-cart>See in cart</a>
+                <button type="button" class="buyer-outline" data-heart="@p.Id" aria-pressed="false">♡ Add to Watchlist</button>
+                <div class="alert alert-danger d-none mt-2" role="alert" data-cart-error></div>
+                @if (User.GetUserId() <= 0)
+                {
+                    <div class="modal fade buyer-buy-now-modal" id="buyNowModal" tabindex="-1"
+                         aria-labelledby="buyNowModalTitle" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <button type="button" class="btn-close buyer-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <div class="modal-body buyer-modal-body">
+                                    <h2 id="buyNowModalTitle" class="visually-hidden">Choose how to check out</h2>
+                                    <div class="buyer-modal-product">
+                                        <img src="@images[0]" alt="@p.Title" class="buyer-modal-image"
+                                             onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                                        <div class="buyer-modal-title">@p.Title</div>
+                                    </div>
+                                    <div class="buyer-modal-actions">
+                                        <button type="submit" asp-controller="Checkout" asp-action="BuyNow" name="checkoutMode" value="signin" class="buyer-modal-signin">Sign in to check out</button>
+                                        @if (p.Price < 5000m)
+                                        {
+                                            <button type="submit" asp-controller="Checkout" asp-action="BuyNow" name="checkoutMode" value="guest" class="buyer-modal-guest">Check out as guest</button>
+                                        }
+                                        else
+                                        {
+                                            <p class="text-muted text-center mt-3 mb-0">Please sign in to purchase items priced at $5,000 or more.</p>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </form>
+            if (p.BestOfferEnabled)
+            {
+                <partial name="_BestOffer" model="p" />
+            }
+        }
     </div>
 </div>
 
@@ -170,4 +277,9 @@ else
             <div class="col"><partial name="_ProductCard" model="item" /></div>
         }
     </div>
+}
+
+@section Scripts {
+    <script src="~/js/auction.js" asp-append-version="true"></script>
+    <script src="~/js/offer.js" asp-append-version="true"></script>
 }

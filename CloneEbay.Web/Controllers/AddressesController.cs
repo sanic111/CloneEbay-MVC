@@ -12,6 +12,9 @@ public class AddressesController : Controller
 {
     private readonly IAddressService _addresses;
     public AddressesController(IAddressService addresses) => _addresses = addresses;
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ShippingOptions() => Json(ShippingAddressRules.Data);
     [HttpGet]
     public IActionResult Index() => View();
     [HttpGet]

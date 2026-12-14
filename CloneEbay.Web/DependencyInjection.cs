@@ -15,6 +15,9 @@ public static class DependencyInjection
         // implemented by hand (Member 1 / 2)
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IBidRepository, BidRepository>();
+        services.AddScoped<IBuyingActivityRepository, BuyingActivityRepository>();
+        services.AddScoped<IOfferRepository, OfferRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
 
         // generated skeletons (generic CRUD only - extend them)
@@ -24,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOrderEmailRepository, OrderEmailRepository>();
         services.AddScoped<IOrderItemRepository, OrderItemRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IReturnRequestRepository, ReturnRequestRepository>();
@@ -38,11 +42,18 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IEmailService, SmtpEmailService>();
+        services.AddScoped<IOrderEmailService, OrderEmailService>();
+        services.AddHostedService<CloneEbay.Web.Background.OrderEmailWorker>();
 
         // implemented by hand (Member 1 / 2)
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IBidService, BidService>();
+        services.AddScoped<IBuyingActivityService, BuyingActivityService>();
+        services.AddScoped<IOfferService, OfferService>();
+        services.AddHostedService<CloneEbay.Web.Background.OfferExpiryWorker>();
+        services.AddHostedService<CloneEbay.Web.Background.AuctionClosingWorker>();
         services.AddScoped<ICategoryService, CategoryService>();
 
         // payment plug-ins (Member 4): simulated PayPal + COD

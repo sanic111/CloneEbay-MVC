@@ -1,3 +1,4 @@
+using BusinessObjects.Helpers;
 using BusinessObjects.DTOs;
 using BusinessObjects.Models;
 using CloneEbay.Web.Helpers;
@@ -40,10 +41,23 @@ public class CheckoutController : Controller
     }
 
     [HttpGet]
-    public IActionResult Index(int? productId, int quantity = 1, bool guest = false)
+    public IActionResult Index(int? productId, int quantity = 1, bool guest = false, string purchaseType = PurchaseRules.FixedPrice, int? offerId = null)
     {
         if (!ModelState.IsValid || quantity <= 0 || (productId.HasValue && productId.Value <= 0)) return BadRequest();
         var userId = User.GetUserId();
+        if (!PurchaseRules.ValidSource(purchaseType, offerId)) return BadRequest();
+        if (PurchaseRules.IsSpecial(purchaseType))
+        {
+            if (!productId.HasValue || quantity != 1) return BadRequest();
+            if (userId <= 0) return RedirectToAction("Login", "Auth", new { returnUrl = Url.Action(nameof(Index), "Checkout", new { productId, quantity, purchaseType, offerId }) });
+            if (_orders.QuoteSpecial(userId, productId.Value, purchaseType, offerId) == null)
+            {
+                TempData["Error"] = "This purchase is not available. Review your item, bids or offers.";
+                if (purchaseType == PurchaseRules.AuctionBuyItNow) return RedirectToAction("Details", "Products", new { id = productId });
+                return RedirectToAction("Index", "BuyingActivity", new { tab = purchaseType == PurchaseRules.BestOffer ? "offers" : "bids" });
+            }
+            return View(new CheckoutStartViewModel { ProductId = productId, Quantity = 1, PurchaseType = purchaseType, OfferId = offerId, EnableTestOrder = _env.IsDevelopment() });
+        }
         var vm = new CheckoutStartViewModel { ProductId = productId, Quantity = quantity, ShowChoice = userId <= 0 && !guest, IsGuest = userId <= 0 && guest, EnableTestOrder = _env.IsDevelopment() };
         if (productId.HasValue)
         {
@@ -57,6 +71,15 @@ public class CheckoutController : Controller
         }
         return View(vm);
     }
+    [HttpGet]
+    public IActionResult SpecialPreview(int productId, string purchaseType, int? offerId)
+    {
+        if (!ModelState.IsValid || User.GetUserId() <= 0) return Unauthorized();
+        var line = _orders.QuoteSpecial(User.GetUserId(), productId, purchaseType, offerId);
+        if (line == null) return Conflict(new { message = "This purchase is no longer available. Review the listing or Bids / Offers." });
+        return Json(new[] { line });
+    }
+
     // Test endpoint for Member 3: creates an unpaid order, not a successful payment.
     [HttpPost]
     public IActionResult PlaceOrder([FromBody] PlaceOrderRequest? request)
@@ -88,7 +111,7 @@ public class CheckoutController : Controller
             return Json(ServiceResult.Fail("Enter a valid ZIP code."));
         if (string.IsNullOrWhiteSpace(street) || (street2?.Length ?? 0) > 100)
             return Json(ServiceResult.Fail("Enter a valid street address."));
-        if (countryCode is not ("+84" or "+1" or "+44" or "+61" or "+81" or "+82" or "+65") || string.IsNullOrWhiteSpace(phoneNumber))
+        if (!ShippingAddressRules.Data.Countries.Any(c => c.DialCode == countryCode) || string.IsNullOrWhiteSpace(phoneNumber))
             return Json(ServiceResult.Fail("Enter a valid phone number and country code."));
         var address = new Address
         {

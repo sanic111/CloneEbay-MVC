@@ -1,0 +1,51 @@
+﻿@model ProductDetail
+@{
+    var signedIn = User.GetUserId() > 0;
+    var canReview = signedIn && User.IsInRole(Roles.Buyer) && User.GetUserId() != Model.SellerId;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var image = Model.Images.FirstOrDefault() ?? BusinessObjects.Helpers.ImageHelper.Placeholder;
+}
+@if (!signedIn && Model.Stock > 0)
+{
+    <div class="buyer-product-actions mt-2">
+        <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@returnUrl" class="buyer-outline">Make Offer</a>
+    </div>
+}
+else if (canReview)
+{
+    <div class="buyer-product-actions mt-2" data-offer-root data-status-url="@Url.Action("Status", "Offers", new { productId = Model.Id })">
+        <button type="button" class="buyer-outline" data-offer-open data-bs-toggle="modal" data-bs-target="#bestOfferModal">@(Model.Stock > 0 ? "Make Offer" : "Review offer")</button>
+        <p class="small text-muted mb-0" data-offer-inline role="status"></p>
+        <div class="modal fade" id="bestOfferModal" tabindex="-1" aria-labelledby="bestOfferTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header"><h2 class="modal-title h5" id="bestOfferTitle">Make an offer</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                    <div class="modal-body">
+                        <div class="d-flex gap-3 mb-3"><img src="@image" width="90" height="90" class="object-fit-contain rounded" alt="@Model.Title" /><div><strong>@Model.Title</strong><div>Listed price: <span data-offer-price>@UiHelpers.Money(Model.Price)</span></div><div class="small text-muted">Quantity: 1</div></div></div>
+                        <p class="small text-muted" data-offer-attempts>Checking your offers...</p>
+                        <div class="alert alert-warning d-none" role="alert" data-offer-error></div>
+                        <div data-offer-history aria-live="polite"></div>
+                        <form asp-controller="Offers" asp-action="MakeOffer" method="post" data-offer-form class="d-none">
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
+                            <label for="offerAmount" class="form-label">Your offer (USD)</label>
+                            <input id="offerAmount" type="number" inputmode="decimal" name="amount" min="0.01" step="0.01" class="form-control" required />
+                            <p class="small text-muted mt-2">Shipping and any applicable taxes are not included in your offer.</p>
+                            <div class="form-check mb-3"><input type="checkbox" class="form-check-input" id="offerCommitment" name="commitment" value="true" required /><label class="form-check-label" for="offerCommitment">I agree to buy this item at my offer price if accepted.</label></div>
+                            <button type="submit" class="buyer-primary w-100" data-offer-send>Send offer</button>
+                        </form>
+                        <form asp-controller="Offers" asp-action="Withdraw" method="post" data-offer-withdraw class="d-none">
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <input type="hidden" name="offerId" value="" />
+                            <button class="btn btn-outline-secondary w-100" type="submit">Retract offer</button>
+                        </form>
+                        <div data-offer-checkout class="d-none mt-3">
+                            <a class="buyer-primary w-100" data-offer-checkout-link>Go to checkout</a>
+                            <p class="small text-muted mt-2 mb-0">Accepted price saved. Stock is not reserved until an order is placed.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

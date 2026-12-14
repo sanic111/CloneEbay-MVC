@@ -13,6 +13,13 @@ public class Product
     public bool? IsAuction { get; set; }
     public DateTime? AuctionEndTime { get; set; }
 
+    // database/05_thuy_auction_offer.sql. Seller settings stay server-side.
+    public decimal? BuyItNowPrice { get; set; }
+    public decimal? ReservePrice { get; set; }
+    public bool BestOfferEnabled { get; set; }
+    public decimal? AutoAcceptPrice { get; set; }
+    public decimal? AutoDeclinePrice { get; set; }
+
     // ---- columns added by database/02_buyer_extensions.sql ----
     /// <summary>false = hidden product: it is not listed to buyers.</summary>
     public bool IsActive { get; set; } = true;

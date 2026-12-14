@@ -1,3 +1,4 @@
+using BusinessObjects.Helpers;
 using BusinessObjects.DTOs;
 using BusinessObjects.Models;
 using Repositories;
@@ -20,6 +21,10 @@ public class OrderService : IOrderService
         _addresses = addresses;
     }
 
+    public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId)
+        => buyerId > 0 && productId > 0 && PurchaseRules.IsSpecial(purchaseType) && PurchaseRules.ValidSource(purchaseType, offerId)
+            ? _orderRepository.QuoteSpecial(buyerId, productId, purchaseType, offerId) : null;
+
     // Existing interface remains callable by Member 4. This overload buys the current server cart.
     public ServiceResult<Order> PlaceOrder(int buyerId, int addressId, string? couponCode)
     {
@@ -33,6 +38,9 @@ public class OrderService : IOrderService
         if (request.RequestId == Guid.Empty || request.Items == null || request.Items.Count == 0 || request.Items.Count > 100
             || request.Items.Any(i => i == null || i.ProductId <= 0 || i.Quantity <= 0 || i.UnitPrice <= 0))
             return ServiceResult<Order>.Fail("Review valid checkout items before placing an order.");
+        if (!PurchaseRules.ValidSource(request.PurchaseType, request.OfferId) ||
+            (PurchaseRules.IsSpecial(request.PurchaseType) && (!buyerId.HasValue || !request.Direct || request.Items.Count != 1 || request.Items[0].Quantity != 1)))
+            return ServiceResult<Order>.Fail("Invalid purchase source. Sign in and review the item again.");
         if (buyerId.HasValue)
         {
             if (buyerId.Value <= 0 || request.AddressId.GetValueOrDefault() <= 0) return ServiceResult<Order>.Fail("Choose a shipping address.");
