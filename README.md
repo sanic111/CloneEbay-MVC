@@ -4,7 +4,7 @@ Phần **Người mua (Buyer)** của website mua bán kiểu eBay. Dự án ch�
 
 Kiến trúc **3 lớp**, **Repository + Singleton (DAO / AppConfig)**, **EF Core + SQL Server**, .NET 8.
 
-> **Trạng thái:** Thành viên 1 (Auth/Profile), Thành viên 2 (Product) và Thành viên 3 (Cart/Checkout/Address/PlaceOrder) đã triển khai chức năng được giao. Thành viên 3 báo đã kiểm thử và unit test pass trên máy cá nhân. Payment, Order History, Return, Review, Coupon và Notification đang chờ tích hợp thành viên 4/5; xem [docs/TASKS.md](docs/TASKS.md). CI trên PR vẫn cần chạy xanh.
+> **Trạng thái:** Thành viên 1 (Auth/Profile), Thành viên 2 (Product) và Thành viên 3 (Cart/Checkout/Address/PlaceOrder, Auction, Best Offer, Bids/Offers, Order Confirmation Email) đã có code. Các phần mở rộng của Thành viên 3 cần xác nhận build/test và E2E trên bản tích hợp cuối. Payment, Order History, Return, Review, Coupon và Notification còn chờ tích hợp theo [docs/TASKS.md](docs/TASKS.md). CI trên PR phải chạy xanh.
 
 ## 1. Chạy dự án
 
@@ -17,9 +17,22 @@ Yêu cầu: Visual Studio 2022 (hoặc `dotnet` CLI), **.NET 8 SDK**, SQL Server
   2. `02_buyer_extensions.sql` – bổ sung các cột, bảng và index Buyer.
   3. `03_seed_data.sql` – tài khoản và sản phẩm mẫu.
   4. `04_thuy_checkout.sql` – bổ sung `Address.street2`, `Address.postalCode`, `OrderTable.guestEmail`, `OrderTable.checkoutRequestId` và unique index `UX_Order_CheckoutRequest` chống tạo đơn trùng.
-- **Máy đã chạy 01–03:** chỉ chạy `04_thuy_checkout.sql`. Script 04 có thể chạy lại, không xóa dữ liệu. Không chạy lại script 01 hoặc tạo lại DB.
+  5. `05_thuy_auction_offer.sql` – bổ sung cấu hình listing, Bid, AuctionResult, Offer và OrderItem.purchaseType; seed 5 sản phẩm `[DEMO05]`.
+  6. `06_thuy_order_email.sql` – tạo OrderEmailOutbox cho email tiếp nhận đơn hàng.
+- **Máy đã có DB:** chỉ chạy các script còn thiếu theo thứ tự 04 → 05 → 06. Không chạy lại 01 hoặc tạo lại DB. Chạy lại 05 không mở lại phiên đã kết thúc hoặc reset kho; 06 không gửi lại email cho đơn cũ.
+- Dùng solution và thư mục `database/` ở **gốc repository**, không dùng bản `CloneEbay/` lồng bên trong (bản cũ).
 
-### 1.2. Cấu hình kết nối SQL Server
+### 1.2. Dữ liệu địa chỉ giao hàng
+
+`Services/Data/shipping-address-data.json` phải chứa đủ 34 tỉnh/thành và 3.321 xã/phường/đặc khu (snapshot 20/09/2026). Nếu file đã import đầy đủ và được commit thì không cần tải lại. Nếu chưa, chạy tại thư mục solution:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Import-VietnamAddresses.ps1
+```
+
+Nếu script để ngoài project, sửa `$root` trong script thành đường dẫn tuyệt đối tới thư mục chứa `CloneEbay.sln`, rồi gọi `-File` với đường dẫn script thật. Sau import, build lại để nhúng JSON vào assembly. Không cần API key hoặc Internet để sử dụng dữ liệu địa chỉ khi chạy website. Nguồn: [Địa Chỉ Việt](https://diachiviet.com/du-lieu-mo/), [snapshot GitHub](https://github.com/HuyChuong/vietnam-administrative-units/tree/17bc7dd44aa71b1aff671664c6ccb2bd21ed5e32), CC BY 4.0; dữ liệu được chọn trường và nhóm theo tỉnh. ZIP chỉ được gợi ý/kiểm tra định dạng, không xác thực khả năng giao hàng.
+
+### 1.3. Cấu hình kết nối SQL Server
 
 Dùng đúng tên server/instance trong SSMS. Với Windows Authentication, ví dụ cấu hình local (không commit cấu hình riêng của máy):
 
@@ -43,7 +56,7 @@ dotnet run --project CloneEbay.Web --launch-profile https
 
 Nếu dùng Visual Studio: cấu hình biến môi trường cho tiến trình VS (hoặc sửa `CloneEbay.Web/appsettings.json` chỉ trên máy local, không stage file cấu hình cá nhân), mở `CloneEbay.sln`, chọn `CloneEbay.Web` làm Startup Project, profile `https`, Build Solution rồi F5/Ctrl+F5. Website: `https://localhost:7180` (HTTP `http://localhost:5180`). Test qua Test Explorer.
 
-Không commit connection string riêng của máy, mật khẩu SQL/SMTP hoặc JWT key thật. `TrustServerCertificate=True` chỉ dùng cho môi trường phát triển. Email xác nhận mặc định `Email:Enabled=false`: ghi log và hiện link xác nhận trong Development; SMTP thật cấu hình qua biến môi trường, không commit thông tin xác thực.
+Không commit connection string riêng của máy, mật khẩu SQL/SMTP hoặc JWT key thật. `TrustServerCertificate=True` chỉ dùng cho môi trường phát triển. Email xác nhận mặc định `Email:Enabled=false`: ghi log và hiện link xác nhận trong Development; SMTP thật cấu hình local hoặc qua biến môi trường, không commit thông tin xác thực. Để test email đơn hàng, đặt `Email:Enabled=true`, `Host=smtp.gmail.com`, `Port=587`, `UseSsl=true`, `User` và `FromAddress` là tài khoản Gmail gửi thư, `Password` là App Password. Kiểm tra các email Queued cũ trước khi bật SMTP để không gửi nhầm dữ liệu demo. Khi SMTP tắt, email đơn hàng nằm trong hàng đợi; khi bật, khởi động lại web để worker chạy.
 
 ### Tài khoản test (sau khi chạy `03_seed_data.sql`)
 
@@ -66,7 +79,7 @@ CloneEbay.sln
 ├─ Services/           I*Service + *Service, Validation, Security (BCrypt, JWT), Email, Integration (IPaymentGateway)
 ├─ CloneEbay.Web/      MVC: Controllers, Views, ViewModels, Middleware, Helpers
 ├─ CloneEbay.Tests/    xUnit
-├─ database/           4 file .sql
+├─ database/           6 file .sql
 ├─ deploy/             docker-compose, nginx, k8s, jmeter
 └─ Dockerfile, Jenkinsfile, .github/workflows/ci.yml
 ```
@@ -96,15 +109,21 @@ Quy ước: cột DB là camelCase (`userId`), property C# là PascalCase (`User
 | Chi tiết sản phẩm | `ProductsController.Details`: ảnh (gallery), mô tả, người bán + tên store, tồn kho, điểm trung bình, danh sách đánh giá, sản phẩm liên quan. |
 | Giỏ hàng | Guest dùng `localStorage`, Buyer dùng `CartItem`; merge sau login, cập nhật số lượng, xóa, Cart Count, Add to cart → See in cart. |
 | Checkout | Buy It Now độc lập với Cart; Guest hoặc Sign in (giữ product/quantity qua returnUrl); Guest chỉ mua fixed-price dưới $5,000 mỗi sản phẩm. |
-| Địa chỉ | `IAddressService`, `AddressesController`: nhiều địa chỉ, primary, popup chọn địa chỉ; Guest nhập thông tin riêng. |
-| Tạo đơn | `IOrderService.PlaceOrder(int? buyerId, PlaceOrderRequest)` → `IOrderRepository.CreatePending` → `OrderDAO.CreatePending`: transaction lưu Order/OrderItem, snapshot địa chỉ, giữ tồn kho, cập nhật cart, chống trùng theo RequestId. |
+| Địa chỉ | `IAddressService`, `AddressesController`: nhiều địa chỉ, primary, popup chọn địa chỉ; Guest nhập thông tin riêng. `ShippingAddressRules` dùng chung 8 quốc gia, tỉnh/phường Việt Nam, tìm kiếm không dấu, gợi ý/tra ngược ZIP và chuẩn hóa điện thoại. |
+| Tạo đơn | `IOrderService.PlaceOrder(int? buyerId, PlaceOrderRequest)` → `IOrderRepository.CreatePending` → `OrderDAO.CreatePending`: transaction lưu Order/OrderItem, snapshot địa chỉ, giữ tồn kho, cập nhật cart, chống trùng theo RequestId; xác minh PurchaseType, OfferId, người thắng và giá từ DB. |
+| Auction | `AuctionsController` → `BidService` → `BidRepository` → `BidDAO`; `AuctionRules` tính proxy bidding và bước giá USD, giữ kín maximum bid, ưu tiên người đặt trước khi bằng giá. `AuctionClosingWorker` chốt kết quả khi web chạy. |
+| Best Offer | `OffersController` → `OfferService` → `OfferRepository` → `OfferDAO`; Seller giả lập bằng ngưỡng trong DB, 3 lượt mỗi Buyer/listing, Pending/Accepted/Declined/Withdrawn/Expired. `OfferExpiryWorker` xử lý hết hạn. |
+| My eBay – Bids/Offers | `BuyingActivityController` hiển thị lịch sử của Buyer hiện tại, phân trang, trạng thái, countdown, liên kết Checkout khi đủ điều kiện. |
+| Email tiếp nhận đơn | `OrderEmailOutbox` ghi cùng transaction Order; `OrderEmailWorker` gọi `IOrderEmailService` và SMTP `IEmailService` sau commit. Email cho Guest/Buyer, không phải biên nhận thanh toán. |
 
 ### Kiểm thử và tích hợp Checkout (Thành viên 3 → 4/5)
 
-1. Test Guest/Buyer Add to cart, Buy It Now, Sign in, Ship to và địa chỉ mặc định.
-2. Trong Development, dùng **Place order (test)** sau khi chọn/nhập địa chỉ hợp lệ. Nút tạo đơn thật `Pending`, chưa thanh toán, giảm tồn kho; chỉ test với dữ liệu thử nghiệm. `Confirm and pay` và coupon/payment còn chờ tích hợp.
-3. Thành viên 4 dùng Order ID đã tạo để thanh toán, không tạo đơn hoặc trừ kho lần nữa; cần xử lý hủy/thất bại/hết hạn và hoàn kho. Thành viên 5 tích hợp coupon trước khi chốt giá và notification đúng sự kiện. Xem [docs/TASKS.md](docs/TASKS.md) và [docs/MEMBER3_PLACE_ORDER.md](docs/MEMBER3_PLACE_ORDER.md).
-4. `CloneEbay.Tests/OrderServiceTests.cs` kiểm tra validation và delegation của service; vẫn cần kiểm thử DB/transaction và E2E sau merge.
+1. Test Guest/Buyer Cart, Buy It Now, Sign in, Ship to và địa chỉ mặc định. Guest chỉ mua fixed-price dưới $5,000 mỗi sản phẩm.
+2. Tìm `DEMO05`. Test Fixed Price, Auction Buy It Now trước lượt bid đầu tiên, Auction Won và Accepted Best Offer. Ba nguồn đặc biệt yêu cầu Buyer đăng nhập, mỗi đơn một sản phẩm. Seller chỉ có dữ liệu seed, không có Seller Hub.
+3. Trong Development, dùng **Place order (test)**: tạo Order Pending thật, giữ tồn kho, liên kết kết quả đấu giá/offer và ghi hàng đợi email. Không tạo Payment. Không bật endpoint test ở production.
+4. Khi SMTP được bật, worker xử lý email Order received sau commit; kiểm tra bảng OrderEmailOutbox. Không gửi lại tự động các dòng Failed hoặc Sending bị treo vì SMTP có thể đã nhận thư.
+5. Thành viên 4 dùng Order ID đã tạo để thanh toán, không tạo đơn hoặc trừ kho lần nữa. Thành viên 5 tích hợp coupon trước khi chốt giá và notification đúng sự kiện. Xem [docs/TASKS.md](docs/TASKS.md) và [docs/MEMBER3_FINAL_HANDOFF.md](docs/MEMBER3_FINAL_HANDOFF.md).
+6. Chạy `dotnet build CloneEbay.sln -c Release` và `dotnet test CloneEbay.sln -c Release`. Unit test không thay thế kiểm thử DB/transaction và E2E; ghi kết quả thực tế trước khi mở PR.
 
 **Giao diện:** header / footer (layout chung) và trang chủ được dựng theo bố cục trang chủ eBay: thanh tiện ích, ô tìm kiếm bo tròn có chọn danh mục, thanh danh mục, banner carousel (có nút tạm dừng), các ô danh mục (ảnh lấy từ sản phẩm mới nhất của danh mục), banner Money Back Guarantee, băng chuyền *Today's Deals* kèm nút tim (lưu trên trình duyệt), *Trending*, footer 5 cột. Logo là chữ màu tự dựng, ảnh banner lấy từ `picsum.photos`; muốn đổi logo/ảnh thì sửa `Views/Shared/_Layout.cshtml` và `Views/Home/Index.cshtml`.
 
@@ -144,6 +163,8 @@ git checkout -b develop && git push -u origin develop
 * Ảnh upload lưu trong `wwwroot/uploads` – nhiều replica cần storage dùng chung (S3/Azure Blob/volume).
 * Ảnh sản phẩm mẫu lấy từ `picsum.photos` (cần internet); lỗi thì hiện ảnh `no-image.svg`.
 
-* Phạm vi mua hàng hiện tại là Fixed Price; Auction/Bid mới là nền tảng DB, không nằm trong chức năng được giao.
-* Payment/Coupon chưa tích hợp. Pending order giữ tồn kho; chưa có hết hạn hoặc hoàn kho tự động. Guest chưa có luồng truy cập đơn qua email/token.
+* Hỗ trợ Fixed Price, Auction (kèm tùy chọn Buy It Now) và Best Offer. Best Offer là tùy chọn thương lượng trên Fixed Price trong đồ án. Seller thresholds và thời hạn demo là giả lập; chưa hỗ trợ Seller UI, counteroffer, bid retraction, autopay hoặc extended bidding. Accepted offer không giữ kho trước PlaceOrder; phiên đã thắng chỉ dành cho Winner.
+* Địa chỉ: tám quốc gia; ZIP quốc tế kiểm tra định dạng, không tra cứu số nhà/đường hoặc xác minh khả năng giao hàng. Địa chỉ cũ không được tự động chuyển đổi. Dữ liệu Việt Nam phải import đầy đủ trước khi dùng.
+* Email xác nhận chỉ là Order received (Pending). SMTP chấp nhận thư không bảo đảm vào inbox. Không tự retry Failed/Sending; kiểm tra thủ công để hạn chế email trùng. Không gửi email cho đơn lịch sử.
+* Payment/Coupon chưa tích hợp. Pending order giữ tồn kho và tiêu thụ quyền mua đặc biệt; chưa có hết hạn, hoàn kho tự động hoặc khôi phục quyền mua khi hủy. Guest chưa có luồng truy cập đơn qua email/token.
 * Docker/CI cần cấu hình kết nối phù hợp môi trường; connection string Windows Authentication ở local không dùng nguyên xi trong Linux container.

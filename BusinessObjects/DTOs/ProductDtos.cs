@@ -24,6 +24,11 @@ public class ProductListItem
     public string? SellerName { get; set; }
     public bool IsAuction { get; set; }
     public DateTime? AuctionEndTime { get; set; }
+    public decimal? BuyItNowPrice { get; set; }
+    public bool BestOfferEnabled { get; set; }
+    public int BidCount { get; set; }
+    public decimal? CurrentBid { get; set; }
+    public bool AuctionClosed { get; set; }
     public double? AverageRating { get; set; }
     public int ReviewCount { get; set; }
     public int Stock { get; set; }
@@ -53,6 +58,11 @@ public class ProductDetail
     public string? StoreDescription { get; set; }
     public bool IsAuction { get; set; }
     public DateTime? AuctionEndTime { get; set; }
+    public decimal? BuyItNowPrice { get; set; }
+    public bool BestOfferEnabled { get; set; }
+    public int BidCount { get; set; }
+    public decimal? CurrentBid { get; set; }
+    public bool AuctionClosed { get; set; }
     public int Stock { get; set; }
     public double? AverageRating { get; set; }
     public int ReviewCount { get; set; }

@@ -1,12 +1,23 @@
-﻿<div class="shipping-fields">
-    <div><label>Full name<input name="FullName" required maxlength="100" autocomplete="name" class="form-control" /></label></div>
-    <div><label>Country or region<input name="Country" required maxlength="50" autocomplete="country-name" class="form-control" /></label></div>
-    <div><label>Street address<input name="Street" required maxlength="100" autocomplete="street-address" class="form-control" /></label></div>
-    <div><label>Street address 2 (optional)<input name="Street2" maxlength="100" autocomplete="address-line2" class="form-control" /></label></div>
-    <div><label>ZIP / Postal code<input name="PostalCode" maxlength="20" autocomplete="postal-code" class="form-control" /></label></div>
-    <div class="shipping-pair">
-        <label>City<input name="City" required maxlength="50" autocomplete="address-level2" class="form-control" /></label>
-        <label>State / Province<input name="State" maxlength="50" autocomplete="address-level1" class="form-control" /></label>
+﻿<div class="shipping-fields" data-shipping-fields>
+    <label>Full name<input name="FullName" required maxlength="100" autocomplete="name" class="form-control" /></label>
+    <div data-country-field>
+        <label class="shipping-field shipping-select">
+            <span>Country or region</span>
+            <select name="Country" class="form-select form-control" autocomplete="country-name" required><option value="">Loading countries...</option></select>
+        </label>
     </div>
-    <div><label>Phone number<input type="tel" name="Phone" required maxlength="20" autocomplete="tel" class="form-control" /></label></div>
+    <label>Street address<input name="Street" required maxlength="100" autocomplete="address-line1" class="form-control" /></label>
+    <label>Street address 2 (optional)<input name="Street2" maxlength="100" autocomplete="address-line2" class="form-control" /></label>
+    <div class="shipping-pair">
+        <div data-region-field><label class="shipping-field"><span>State / Province</span><input name="State" class="form-control" maxlength="50" autocomplete="address-level1" /></label></div>
+        <div data-city-field><label class="shipping-field"><span>City</span><input name="City" class="form-control" required maxlength="50" autocomplete="address-level2" /></label></div>
+    </div>
+    <small data-address-data-note class="text-muted d-none" role="status"></small>
+    <label class="shipping-field"><span>ZIP / Postal code</span><input name="PostalCode" class="form-control" autocomplete="postal-code" required maxlength="20" /></label>
+    <small data-postal-hint class="text-muted d-none" role="status"></small>
+    <div class="shipping-phone">
+        <label class="shipping-field shipping-select"><span>Country code</span><select name="countryCode" class="form-select form-control" autocomplete="tel-country-code" required></select></label>
+        <label class="shipping-field"><span>Phone number</span><input name="phoneNumber" class="form-control" type="tel" autocomplete="tel-national" required maxlength="20" /></label>
+    </div>
+    <input type="hidden" name="Phone" />
 </div>
