@@ -5,6 +5,7 @@ namespace Repositories;
 
 public interface IOrderRepository : IBaseRepository<Order>
 {
+    CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId);
     (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false);
     List<Order> GetByBuyer(int buyerId);
     Order? GetByIdForBuyer(int orderId, int buyerId);

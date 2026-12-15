@@ -3,7 +3,7 @@
     ViewData["Title"] = "Checkout";
     var returnUrl = Url.Action("Index", "Checkout", new { productId = Model.ProductId, quantity = Model.Quantity });
 }
-<section class="buyer-cart checkout-review" data-cart-page="checkout" data-product-id="@Model.ProductId" data-quantity="@Model.Quantity" data-request-id="@System.Guid.NewGuid()" data-guest="@(Model.IsGuest ? "true" : "false")">
+<section class="buyer-cart checkout-review" data-cart-page="checkout" data-product-id="@Model.ProductId" data-quantity="@Model.Quantity" data-purchase-type="@Model.PurchaseType" data-offer-id="@Model.OfferId" data-request-id="@System.Guid.NewGuid()" data-guest="@(Model.IsGuest ? "true" : "false")">
     <h1 class="visually-hidden">Checkout</h1>
     <div class="alert alert-danger d-none" role="alert" data-cart-error></div>
     <noscript><p>Enable JavaScript to review checkout items.</p></noscript>
@@ -18,6 +18,10 @@
                 </div>
             }
             <h2 class="checkout-heading">Review order</h2>
+            @if (Model.PurchaseType != "FixedPrice")
+            {
+                <p class="text-muted">@(Model.PurchaseType == "AuctionWon" ? "Winning bid" : Model.PurchaseType == "BestOffer" ? "Accepted offer" : "Auction Buy It Now") · Quantity: 1</p>
+            }
             <div data-cart-lines aria-live="polite">Loading items...</div>
             @if (!Model.ShowChoice)
             {
@@ -80,5 +84,6 @@
     </div>
 </section>
 @section Scripts {
+    <script src="~/js/address-form.js" asp-append-version="true"></script>
     <script src="~/js/addresses.js" asp-append-version="true"></script>
 }

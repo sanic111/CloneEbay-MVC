@@ -22,7 +22,7 @@ public class AddressService : IAddressService
         if (!Valid(address.City, 50)) return "Enter a city (up to 50 characters).";
         if (address.State?.Trim().Length > 50) return "State or province must be at most 50 characters.";
         if (!Valid(address.Country, 50)) return "Enter a country or region (up to 50 characters).";
-        return null;
+        return ShippingAddressRules.Validate(address);
     }
 
     public ServiceResult ValidateGuest(string? email, Address address)
@@ -30,7 +30,9 @@ public class AddressService : IAddressService
         if (string.IsNullOrWhiteSpace(email) || email.Length > 254 || !new EmailAddressAttribute().IsValid(email))
             return ServiceResult.Fail("Enter a valid email address.");
         var error = Validate(address);
-        return error == null ? ServiceResult.Ok("Shipping details are ready.") : ServiceResult.Fail(error);
+        if (error != null) return ServiceResult.Fail(error);
+        ShippingAddressRules.Normalize(address);
+        return ServiceResult.Ok("Shipping details are ready.");
     }
 
     private static ServiceResult Result(string? error) => error == null ? ServiceResult.Ok() : ServiceResult.Fail(error);
@@ -39,6 +41,7 @@ public class AddressService : IAddressService
         if (userId <= 0 || address.Id < 0) return ServiceResult.Fail("Invalid address.");
         var error = Validate(address);
         if (error != null) return ServiceResult.Fail(error);
+        ShippingAddressRules.Normalize(address);
         address.UserId = userId;
         address.FullName = address.FullName!.Trim();
         address.Phone = address.Phone!.Trim();

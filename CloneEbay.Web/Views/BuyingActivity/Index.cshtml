@@ -1,0 +1,178 @@
+﻿@model BuyingActivityPage
+@{
+    ViewData["Title"] = "Bids / Offers";
+    var isBids = Model.Tab == "bids";
+    string Money(decimal value) => "US $" + value.ToString("N2", CultureInfo.GetCultureInfo("en-US"));
+    string UtcText(DateTime value) => value.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " UTC";
+    string Label(string status) => status switch
+    {
+        "NoSale" => "Ended - no sale",
+        "OrderCreated" => "Order created",
+        "Closing" => "Awaiting result",
+        "Won" => "You won!",
+        "Lost" => "You didn't win",
+        _ => status
+    };
+    string Tone(string status) => status switch
+    {
+        "Winning" or "Won" or "Accepted" => "positive",
+        "Outbid" or "Lost" or "Declined" => "negative",
+        _ => "neutral"
+    };
+}
+<link rel="stylesheet" href="~/css/buying-activity.css" asp-append-version="true" />
+<section class="activity-page" data-activity-server="@Model.ServerUtc.ToString("O", CultureInfo.InvariantCulture)">
+    <div class="activity-header">
+        <div><p class="activity-kicker">My eBay</p><h1>Bids / Offers</h1><p class="text-muted mb-0">Keep track of your bids and offers in one place.</p></div>
+        <a class="activity-refresh" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@Model.Page">Refresh status</a>
+    </div>
+    <nav class="activity-tabs" aria-label="Buying activity">
+        <a asp-action="Index" asp-route-tab="bids" class="@(isBids ? "active" : "")" aria-current="@(isBids ? "page" : null)">Bids (@Model.BidTotal)</a>
+        <a asp-action="Index" asp-route-tab="offers" class="@(!isBids ? "active" : "")" aria-current="@(!isBids ? "page" : null)">Offers (@Model.OfferTotal)</a>
+    </nav>
+    @if (Model.Total == 0)
+    {
+        <div class="activity-empty">
+            <h2 class="h5">@(isBids ? "You haven't placed any bids yet." : "You haven't made any offers yet.")</h2>
+            <p class="text-muted">Find an item you like and start shopping.</p>
+            <a class="btn btn-primary rounded-pill px-4" asp-controller="Products" asp-action="Index">Browse items</a>
+        </div>
+    }
+    else if (isBids)
+    {
+        <p class="activity-note">One row per auction. Only you can see your maximum bid. Refresh to check the latest result.</p>
+        @foreach (var b in Model.Bids)
+        {
+            <article class="activity-item">
+                <div class="activity-image"><img src="@b.Image" alt="" loading="lazy" /></div>
+                <div class="activity-info">
+                    @if (b.ListingVisible)
+                    {
+                        <a class="activity-title" asp-controller="Products" asp-action="Details" asp-route-id="@b.ProductId">@b.Title</a>
+                    }
+                    else
+                    {
+
+                        <strong class="activity-title">@b.Title</strong>
+                    }
+                    <div class="activity-money"><span>@(b.Status is "Won" or "OrderCreated" ? "Winning price" : "Current bid")</span><strong>@Money(b.CurrentPrice)</strong></div>
+                    <div class="activity-meta">Your maximum bid: <strong>@Money(b.MyMaximum)</strong> &middot; @b.BidCount bid(s)</div>
+                    @if ((b.Status is "Winning" or "Outbid") && b.EndUtc.HasValue)
+                    {
+                        <div class="activity-meta">Time left: <strong data-activity-end="@b.EndUtc.Value.ToString("O", CultureInfo.InvariantCulture)">Calculating...</strong></div>
+                    }
+                    else if (b.EndUtc.HasValue)
+                    {
+
+                        <div class="activity-meta">Scheduled end: @UtcText(b.EndUtc.Value)</div>
+                    }
+                    @if (b.Status == "NoSale")
+                    {
+                        <div class="activity-meta">The auction ended without a sale.</div>
+                    }
+                </div>
+                <div class="activity-actions">
+                    <span class="activity-status @Tone(b.Status)">@Label(b.Status)</span>
+                    @if (b.CanCheckout)
+                    {
+                        <a class="buyer-primary" asp-controller="Checkout" asp-action="Index" asp-route-productId="@b.ProductId" asp-route-purchaseType="AuctionWon">Pay now</a>
+                    }
+                    else if (b.OrderCreated)
+                    {
+
+                        <small class="text-muted">Order created. Payment status is separate.</small>
+                    }
+                    else if (b.Status == "Won")
+                    {
+
+                        <small class="text-muted">Checkout currently unavailable.</small>
+                    }
+                    @if (b.CanBidAgain && b.ListingVisible)
+                    {
+                        <a class="buyer-outline" asp-controller="Products" asp-action="Details" asp-route-id="@b.ProductId">@(b.Status == "Outbid" ? "Bid again" : "Increase max bid")</a>
+                    }
+                    else if (b.ListingVisible)
+                    {
+
+                        <a class="activity-link" asp-controller="Products" asp-action="Details" asp-route-id="@b.ProductId">View item</a>
+                    }
+                </div>
+            </article>
+        }
+    }
+    else
+    {
+        <p class="activity-note">Your offers, newest first. Accepted offers do not reserve stock.</p>
+        @foreach (var o in Model.Offers)
+        {
+            <article class="activity-item">
+                <div class="activity-image"><img src="@o.Image" alt="" loading="lazy" /></div>
+                <div class="activity-info">
+                    @if (o.ListingVisible)
+                    {
+                        <a class="activity-title" asp-controller="Products" asp-action="Details" asp-route-id="@o.ProductId" asp-route-reviewOffer="true">@o.Title</a>
+                    }
+                    else
+                    {
+
+                        <strong class="activity-title">@o.Title</strong>
+                    }
+                    <div class="activity-money"><span>@(o.Status is "Accepted" or "OrderCreated" ? "Accepted price" : "Your offer")</span><strong>@Money(o.AcceptedPrice ?? o.Amount)</strong></div>
+                    <div class="activity-meta">Listed price: @Money(o.ListedPrice) &middot; Quantity: 1</div>
+                    <div class="activity-meta">Sent: @UtcText(o.CreatedUtc)</div>
+                    @if (o.Status is "Pending" or "Accepted")
+                    {
+                        <div class="activity-meta">@(o.Status == "Pending" ? "Response deadline" : "Checkout deadline"): <strong data-activity-end="@o.ExpiresUtc.ToString("O", CultureInfo.InvariantCulture)">Calculating...</strong></div>
+                    }
+                </div>
+                <div class="activity-actions">
+                    <span class="activity-status @Tone(o.Status)">@Label(o.Status)</span>
+                    @if (o.CanCheckout)
+                    {
+                        <a class="buyer-primary" asp-controller="Checkout" asp-action="Index" asp-route-productId="@o.ProductId" asp-route-purchaseType="BestOffer" asp-route-offerId="@o.OfferId">Go to checkout</a>
+                    }
+                    else if (o.OrderCreated)
+                    {
+
+                        <small class="text-muted">Order created. Payment status is separate.</small>
+                    }
+                    else if (o.Status == "Accepted")
+                    {
+
+                        <small class="text-muted">Checkout currently unavailable.</small>
+                    }
+                    @if (o.CanWithdraw)
+                    {
+                        <form asp-action="Withdraw" method="post" data-activity-withdraw>
+                            <input type="hidden" name="productId" value="@o.ProductId" />
+                            <input type="hidden" name="offerId" value="@o.OfferId" />
+                            <input type="hidden" name="page" value="@Model.Page" />
+                            <button type="submit" class="buyer-outline">Retract offer</button>
+                        </form>
+                    }
+                    @if (o.ListingVisible)
+                    {
+                        <a class="activity-link" asp-controller="Products" asp-action="Details" asp-route-id="@o.ProductId" asp-route-reviewOffer="true">Review offer</a>
+                    }
+                </div>
+            </article>
+        }
+    }
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="activity-pages" aria-label="Activity pages">
+            @if (Model.Page > 1)
+            {
+                <a class="btn btn-outline-secondary rounded-pill" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page - 1)">Previous</a>
+            }
+            <span>Page @Model.Page of @Model.TotalPages</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="btn btn-outline-secondary rounded-pill" asp-action="Index" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page + 1)">Next</a>
+            }
+        </nav>
+    }
+</section>
+@section Scripts {
+    <script src="~/js/buying-activity.js" asp-append-version="true"></script>
+}

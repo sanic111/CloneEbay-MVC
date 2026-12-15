@@ -1,3 +1,4 @@
+using BusinessObjects.Helpers;
 using BusinessObjects.DTOs;
 using BusinessObjects.Models;
 using CloneEbay.Web.Helpers;
@@ -46,7 +47,7 @@ public class CheckoutController : Controller
     }
 
     [HttpGet]
-    public IActionResult Index(int? productId, int quantity = 1, bool guest = false)
+    public IActionResult Index(int? productId, int quantity = 1, bool guest = false, string purchaseType = PurchaseRules.FixedPrice, int? offerId = null)
     {
         if (!ModelState.IsValid || quantity <= 0 || (productId.HasValue && productId.Value <= 0)) return BadRequest();
         var userId = User.GetUserId();
@@ -127,7 +128,7 @@ public class CheckoutController : Controller
             return Json(ServiceResult.Fail("Enter a valid ZIP code."));
         if (string.IsNullOrWhiteSpace(street) || (street2?.Length ?? 0) > 100)
             return Json(ServiceResult.Fail("Enter a valid street address."));
-        if (countryCode is not ("+84" or "+1" or "+44" or "+61" or "+81" or "+82" or "+65") || string.IsNullOrWhiteSpace(phoneNumber))
+        if (!ShippingAddressRules.Data.Countries.Any(c => c.DialCode == countryCode) || string.IsNullOrWhiteSpace(phoneNumber))
             return Json(ServiceResult.Fail("Enter a valid phone number and country code."));
         var address = new Address
         {

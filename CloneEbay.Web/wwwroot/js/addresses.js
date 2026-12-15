@@ -14,9 +14,8 @@
         const status = guest.querySelector('[data-guest-address-status]');
         const review = document.querySelector('[data-guest-address-review]');
         const summaryBox = review.querySelector('[data-guest-address-summary]');
-        const country = guest.elements.Country;
-        const codes = { Vietnam: '+84', 'United States': '+1', 'United Kingdom': '+44', Canada: '+1', Australia: '+61', Japan: '+81', 'South Korea': '+82', Singapore: '+65' };
-        country.addEventListener('change', () => { guest.elements.countryCode.value = codes[country.value]; });
+        const guestFields = window.shippingAddressForm.init(guest);
+        guestFields.catch(err => { status.textContent = err.message; status.className = 'text-danger'; });
         guest.addEventListener('input', () => { status.textContent = ''; delete guest.dataset.validated; document.dispatchEvent(new Event('checkout-address-changed')); });
         guest.addEventListener('change', () => { status.textContent = ''; delete guest.dataset.validated; document.dispatchEvent(new Event('checkout-address-changed')); });
         review.querySelector('[data-guest-address-change]').addEventListener('click', () => {
@@ -25,7 +24,8 @@
         });
         guest.addEventListener('submit', async e => {
             e.preventDefault();
-            if (!guest.reportValidity()) return;
+            try { await guestFields; } catch (err) { status.textContent = err.message; return; }
+            if (!window.shippingAddressForm.validate(guest) || !guest.reportValidity()) return;
             const controls = [...guest.querySelectorAll('input,select,button')].filter(el => !el.disabled);
             const data = new FormData(guest);
             controls.forEach(el => el.disabled = true);
@@ -52,7 +52,9 @@
     const form = root.querySelector('[data-address-form]');
     const choose = root.querySelector('[data-address-choose]');
     const add = root.querySelector('[data-address-add]');
-    const fields = ['FullName', 'Phone', 'Street', 'Street2', 'PostalCode', 'City', 'State', 'Country'];
+    const fields = ['FullName', 'Street', 'Street2', 'PostalCode'];
+    const addressFields = window.shippingAddressForm.init(form);
+    addressFields.catch(err => error(err.message));
     let rows = [], selected = null, draft = null, busy = false;
     const node = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
     function error(message = '') { root.querySelectorAll('[data-address-error]').forEach(el => { el.textContent = message; el.classList.toggle('d-none', !message); }); }
@@ -96,10 +98,12 @@
         render();
     }
     function closeForm() { form.classList.add('d-none'); list.classList.remove('d-none'); add.classList.remove('d-none'); choose.classList.toggle('d-none', !checkout); }
-    function edit(a) {
+    async function edit(a) {
         if (busy) return;
+        try { await addressFields; } catch (err) { error(err.message); return; }
         error(); form.reset(); form.elements.Id.value = a?.id || 0;
         for (const f of fields) form.elements[f].value = a?.[f[0].toLowerCase() + f.slice(1)] || '';
+        window.shippingAddressForm.fill(form, a);
         form.elements.IsDefault.checked = a ? !!a.isDefault : !rows.length;
         form.querySelector('[data-address-form-title]').textContent = a ? 'Edit address' : 'Add a new address';
         list.classList.add('d-none'); add.classList.add('d-none'); choose.classList.add('d-none'); form.classList.remove('d-none'); form.elements.FullName.focus();
@@ -108,7 +112,7 @@
         if (busy) return;
         busy = true; error();
         const data = formData || new FormData(); if (id != null) data.set('addressId', String(id));
-        const controls = [...modal.querySelectorAll('button,input')].filter(el => !el.disabled); controls.forEach(el => el.disabled = true);
+        const controls = [...modal.querySelectorAll('button,input,select')].filter(el => !el.disabled); controls.forEach(el => el.disabled = true);
         try {
             const result = await call(url, data); if (!result.success) throw new Error(result.message);
             await load(); closeForm();
@@ -117,7 +121,7 @@
     }
     add.addEventListener('click', () => edit(null));
     form.querySelector('[data-address-cancel]').addEventListener('click', () => { error(); closeForm(); });
-    form.addEventListener('submit', e => { e.preventDefault(); if (form.reportValidity()) mutate('/Addresses/Save', null, new FormData(form)); });
+    form.addEventListener('submit', async e => { e.preventDefault(); try { await addressFields; } catch (err) { error(err.message); return; } if (window.shippingAddressForm.validate(form) && form.reportValidity()) mutate('/Addresses/Save', null, new FormData(form)); });
     choose.addEventListener('click', () => { if (!busy && rows.some(a => a.id === draft)) { selected = draft; render(); window.bootstrap.Modal.getOrCreateInstance(modal).hide(); } });
     modal.addEventListener('show.bs.modal', () => { error(); draft = selected; closeForm(); render(); });
     load(true).catch(err => error(err.message));

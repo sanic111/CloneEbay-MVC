@@ -16,7 +16,7 @@
             @UiHelpers.Stars(Model.AverageRating) <span class="text-muted">(@Model.ReviewCount)</span>
         </div>
         <div class="mt-auto pt-2 d-flex justify-content-between align-items-center">
-            <span class="fw-bold fs-5">@UiHelpers.Money(Model.Price)</span>
+            <span class="fw-bold fs-5">@UiHelpers.Money(Model.CurrentBid ?? Model.Price)</span>
             @if (Model.IsAuction)
             {
                 <span class="badge text-bg-info">Auction</span>
@@ -26,6 +26,22 @@
                 <span class="badge text-bg-secondary">Out of stock</span>
             }
         </div>
+        @if (Model.IsAuction)
+        {
+            <div class="small text-muted">@(Model.BidCount > 0 ? "Current bid" : "Starting bid") · @Model.BidCount bid(s)</div>
+            @if (Model.AuctionClosed || Model.Stock <= 0 || !Model.AuctionEndTime.HasValue || Model.AuctionEndTime.Value <= DateTime.UtcNow)
+            {
+                <div class="small text-muted">Auction unavailable or ended</div>
+            }
+            else if (Model.BuyItNowPrice.HasValue && Model.BidCount == 0)
+            {
+                <div class="small">Buy It Now: @UiHelpers.Money(Model.BuyItNowPrice.Value)</div>
+            }
+        }
+        else if (Model.BestOfferEnabled && Model.Stock > 0)
+        {
+            <div class="small text-muted">or Best Offer</div>
+        }
         @if (!string.IsNullOrEmpty(Model.SellerName))
         {
             <div class="small text-muted">by @Model.SellerName</div>

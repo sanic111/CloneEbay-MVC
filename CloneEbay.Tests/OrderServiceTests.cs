@@ -1,4 +1,4 @@
-using BusinessObjects.DTOs;
+﻿using BusinessObjects.DTOs;
 using BusinessObjects.Models;
 using Repositories;
 using Services;
@@ -18,6 +18,7 @@ public class OrderServiceTests
             Calls++; BuyerId = buyerId; Request = request;
             return (new Order { Id = 42, BuyerId = buyerId, Status = "Pending", TotalPrice = 15m }, "");
         }
+        public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId) => null;
         public List<Order> GetAll() => throw new NotImplementedException();
         public Order? GetById(int id) => throw new NotImplementedException();
         public Order Add(Order entity) => throw new NotImplementedException();
@@ -32,7 +33,8 @@ public class OrderServiceTests
     private static OrderService Build(RecordingOrderRepository repo) => new(repo, new OrderItemRepository(), new AddressService(new AddressRepository()));
     private static PlaceOrderRequest Input() => new()
     {
-        RequestId = Guid.NewGuid(), Direct = true,
+        RequestId = Guid.NewGuid(),
+        Direct = true,
         Items = new() { new() { ProductId = 1, Quantity = 1, UnitPrice = 15m } }
     };
     [Fact]
@@ -60,9 +62,23 @@ public class OrderServiceTests
     {
         var repo = new RecordingOrderRepository(); var input = Input();
         input.GuestEmail = " guest@example.com ";
-        input.GuestAddress = new Address { FullName = "Test Buyer", Phone = "+84 912345678", Street = "123 Test Street", City = "Hanoi", Country = "Vietnam", PostalCode = "10000" };
+        input.GuestAddress = new Address { FullName = "Test Buyer", Phone = "+84 912345678", Street = "123 Test Street", City = "Phường Cầu Giấy", State = "Hà Nội", Country = "Vietnam", PostalCode = "11314" };
         var result = Build(repo).PlaceOrder(null, input);
         Assert.True(result.Success); Assert.Null(repo.BuyerId); Assert.Equal("guest@example.com", repo.Request!.GuestEmail);
+    }
+    [Theory]
+    [InlineData("AuctionWon", null)]
+    [InlineData("AuctionBuyItNow", null)]
+    [InlineData("BestOffer", 7)]
+    public void SpecialPurchaseRequiresAccountAndDirectSingleItem(string type, int? offerId)
+    {
+        var repo = new RecordingOrderRepository(); var service = Build(repo); var input = Input();
+        input.PurchaseType = type; input.OfferId = offerId; input.AddressId = 3;
+        Assert.False(service.PlaceOrder(null, input).Success);
+        input.Direct = false; Assert.False(service.PlaceOrder(5, input).Success);
+        input.Direct = true; input.Items[0].Quantity = 2; Assert.False(service.PlaceOrder(5, input).Success);
+        input.Items[0].Quantity = 1; Assert.True(service.PlaceOrder(5, input).Success);
+        Assert.Equal(1, repo.Calls);
     }
     [Fact]
     public void LegacyCouponIsNotSilentlyApplied()

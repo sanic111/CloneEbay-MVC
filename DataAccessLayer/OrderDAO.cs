@@ -1,3 +1,5 @@
+using BusinessObjects.Helpers;
+using BusinessObjects.Constants;
 using System.Data;
 using BusinessObjects.DTOs;
 using BusinessObjects.Models;
@@ -11,15 +13,74 @@ public sealed class OrderDAO : BaseDAO<Order>
     private OrderDAO() { }
     public static OrderDAO Instance => _instance.Value;
 
+    private static Product? LockProduct(CloneEbayContext db, int id) => db.Products
+        .FromSqlInterpolated($"SELECT * FROM dbo.[Product] WITH (UPDLOCK, HOLDLOCK) WHERE [id] = {id}")
+        .AsTracking().ToList().SingleOrDefault();
+    private static bool BuyerAllowed(CloneEbayContext db, int id) => db.Users.Any(u =>
+        u.Id == id && u.Role == Roles.Buyer && !u.IsLocked && u.EmailConfirmed);
+
+    private static decimal? SpecialPrice(CloneEbayContext db, Product product, string type, int buyerId,
+        int? offerId, int stock, out AuctionResult? result, out Offer? offer)
+    {
+        result = null; offer = null;
+        bool hasValidBids = false;
+        if (type is PurchaseRules.AuctionBuyItNow or PurchaseRules.AuctionWon)
+        {
+            result = db.AuctionResults.SingleOrDefault(a => a.ProductId == product.Id);
+            if (type == PurchaseRules.AuctionBuyItNow)
+                hasValidBids = AuctionRules.ValidBids(product.Price ?? 0m, db.Bids.AsNoTracking()
+                    .Where(b => b.ProductId == product.Id && b.BidderId != product.SellerId && b.BidTime != null && b.BidTime < product.AuctionEndTime).ToList()).Count > 0;
+        }
+        else if (type == PurchaseRules.BestOffer)
+            offer = db.Offers.SingleOrDefault(o => o.Id == offerId && o.ProductId == product.Id && o.BuyerId == buyerId);
+        return PurchaseRules.ResolveSpecialPrice(product, type, buyerId, stock, hasValidBids, result, offer, DateTime.UtcNow);
+    }
+
+    public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId)
+    {
+        if (!PurchaseRules.IsSpecial(purchaseType) || !PurchaseRules.ValidSource(purchaseType, offerId)) return null;
+        using var context = NewContext();
+        return context.Database.CreateExecutionStrategy().Execute<CartLine?>(() =>
+        {
+            using var db = NewContext();
+            using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+            var p = LockProduct(db, productId);
+            if (p == null || !BuyerAllowed(db, buyerId)) return null;
+            var stock = db.Inventories.Where(i => i.ProductId == productId).Sum(i => i.Quantity ?? 0);
+            var price = SpecialPrice(db, p, purchaseType, buyerId, offerId, stock, out _, out _);
+            if (!price.HasValue) return null;
+            var seller = db.Users.Where(u => u.Id == p.SellerId).Select(u => u.Username).FirstOrDefault();
+            var line = new CartLine
+            {
+                ProductId = p.Id,
+                Quantity = 1,
+                Title = p.Title ?? "Item",
+                ImageUrl = ImageHelper.First(p.Images),
+                SellerId = p.SellerId,
+                SellerName = seller ?? "Seller",
+                Stock = stock,
+                UnitPrice = price.Value,
+                Available = true
+            };
+            tx.Commit(); return line;
+        });
+    }
+
     // All writes share one DbContext and serializable transaction. A retry uses the same request ID.
     // Pending orders reserve stock; payment/cancellation must later finalize or release that reservation.
     public (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false)
     {
+        bool special = PurchaseRules.IsSpecial(request.PurchaseType);
+        if (!PurchaseRules.ValidSource(request.PurchaseType, request.OfferId) ||
+            (special && (useCurrentCart || !buyerId.HasValue || !request.Direct || request.Items == null || request.Items.Count != 1 || request.Items[0] == null || request.Items[0].Quantity != 1)))
+            return (null, "Invalid purchase source.");
         using var context = NewContext();
         return context.Database.CreateExecutionStrategy().Execute<(Order? Order, string Error)>(() =>
         {
             using var db = NewContext();
             using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+            // Acquire the same product lock as bidding/offer expiry before checking the special purchase.
+            var specialProduct = special ? LockProduct(db, request.Items[0].ProductId) : null;
             var previous = db.Orders.AsNoTracking().FirstOrDefault(o => o.CheckoutRequestId == request.RequestId);
             if (previous != null)
                 return previous.BuyerId == buyerId && (buyerId.HasValue || string.Equals(previous.GuestEmail, request.GuestEmail, StringComparison.OrdinalIgnoreCase))
@@ -28,7 +89,8 @@ public sealed class OrderDAO : BaseDAO<Order>
             Address? source;
             if (buyerId.HasValue)
             {
-                if (!db.Users.Any(u => u.Id == buyerId.Value)) return (null, "Buyer account not found.");
+                if (special ? !BuyerAllowed(db, buyerId.Value) : !db.Users.Any(u => u.Id == buyerId.Value))
+                    return (null, "Buyer account not found or unavailable.");
                 source = db.Addresses.AsNoTracking().FirstOrDefault(a => a.Id == request.AddressId && a.UserId == buyerId.Value);
             }
             else source = request.GuestAddress;
@@ -48,15 +110,24 @@ public sealed class OrderDAO : BaseDAO<Order>
 
             decimal total = 0;
             var orderItems = new List<OrderItem>();
+            var emailItems = new List<OrderEmailLine>();
+            AuctionResult? auctionResult = null;
+            Offer? acceptedOffer = null;
             foreach (var item in items.OrderBy(i => i.ProductId))
             {
-                var product = db.Products.SingleOrDefault(p => p.Id == item.ProductId);
-                if (product == null || !product.IsActive || product.IsAuction == true || !product.Price.HasValue || product.Price.Value <= 0)
-                    return (null, "An item is no longer available for fixed-price purchase.");
-                var price = product.Price.Value;
+                var product = special ? specialProduct : LockProduct(db, item.ProductId);
+                if (product == null || !product.IsActive || (buyerId.HasValue && product.SellerId == buyerId))
+                    return (null, "An item is no longer available.");
+                var inventory = db.Inventories.Where(i => i.ProductId == item.ProductId).OrderBy(i => i.Id).ToList();
+                decimal? verified = special
+                    ? SpecialPrice(db, product, request.PurchaseType, buyerId!.Value, request.OfferId,
+                        (int)Math.Min(int.MaxValue, inventory.Sum(i => (long)(i.Quantity ?? 0))), out auctionResult, out acceptedOffer)
+                    : product.IsAuction != true ? product.Price : null;
+                if (!verified.HasValue || !AuctionRules.ValidAmount(verified.Value))
+                    return (null, "This purchase is no longer available. Review the listing or your Bids / Offers.");
+                var price = verified.Value;
                 if (!buyerId.HasValue && price >= 5000m) return (null, "Please sign in to purchase items priced at $5,000 or more.");
                 if (!useCurrentCart && price != item.UnitPrice) return (null, "An item price changed. Refresh checkout and review the new price.");
-                var inventory = db.Inventories.Where(i => i.ProductId == item.ProductId).OrderBy(i => i.Id).ToList();
                 if (inventory.Any(i => (i.Quantity ?? 0) < 0) || inventory.Sum(i => (long)(i.Quantity ?? 0)) < item.Quantity)
                     return (null, "An item no longer has enough stock.");
                 var remaining = item.Quantity;
@@ -68,7 +139,14 @@ public sealed class OrderDAO : BaseDAO<Order>
                 }
                 total += price * item.Quantity;
                 if (total > 99999999.99m) return (null, "Order total exceeds the supported limit.");
-                orderItems.Add(new OrderItem { ProductId = product.Id, Quantity = item.Quantity, UnitPrice = price });
+                orderItems.Add(new OrderItem { ProductId = product.Id, Quantity = item.Quantity, UnitPrice = price, PurchaseType = request.PurchaseType });
+                emailItems.Add(new OrderEmailLine
+                {
+                    Title = product.Title ?? "Item",
+                    Quantity = item.Quantity,
+                    UnitPrice = price,
+                    PurchaseType = request.PurchaseType
+                });
             }
             // A snapshot has no UserId: it cannot appear in or be edited via any buyer's address book.
             var snapshot = new Address
@@ -101,6 +179,31 @@ public sealed class OrderDAO : BaseDAO<Order>
             foreach (var item in orderItems) { item.OrderId = order.Id; db.OrderItems.Add(item); }
             // Direct Buy It Now never mutates the cart; cart checkout removes purchased rows only.
             if (cart.Count > 0) db.CartItems.RemoveRange(cart);
+            db.SaveChanges();
+            // OrderItem IDs now exist. Link the exact entitlement in the same transaction.
+            if (special)
+            {
+                var item = orderItems.Single();
+                if (request.PurchaseType == PurchaseRules.AuctionBuyItNow)
+                    db.AuctionResults.Add(new AuctionResult
+                    {
+                        ProductId = item.ProductId!.Value,
+                        WinnerId = buyerId,
+                        FinalPrice = item.UnitPrice,
+                        Outcome = "BuyItNow",
+                        ClosedAt = DateTime.UtcNow,
+                        OrderItemId = item.Id
+                    });
+                else if (request.PurchaseType == PurchaseRules.AuctionWon) auctionResult!.OrderItemId = item.Id;
+                else if (request.PurchaseType == PurchaseRules.BestOffer) acceptedOffer!.OrderItemId = item.Id;
+                db.SaveChanges();
+            }
+            // Transactional outbox: rollback with the order, never call SMTP inside the transaction.
+            // The idempotent previous-order path above never inserts a second message.
+            var recipient = buyerId.HasValue
+                ? db.Users.Where(u => u.Id == buyerId.Value).Select(u => u.Email).FirstOrDefault()
+                : order.GuestEmail;
+            db.OrderEmails.Add(OrderEmailRules.Create(order, snapshot, recipient, emailItems));
             db.SaveChanges();
             tx.Commit();
             return (order, "");

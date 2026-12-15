@@ -12,6 +12,8 @@ public class PlaceOrderRequest
 {
     public Guid RequestId { get; set; }
     public bool Direct { get; set; }
+    public string PurchaseType { get; set; } = "FixedPrice";
+    public int? OfferId { get; set; }
     public int? AddressId { get; set; }
     public string? GuestEmail { get; set; }
     public Address? GuestAddress { get; set; }

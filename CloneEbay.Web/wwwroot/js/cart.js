@@ -70,7 +70,8 @@
         const resultBox = page.querySelector('[data-order-result]');
         const direct = Boolean(page.dataset.productId);
         const items = reviewedLines.map(x => ({ productId: x.productId, quantity: x.quantity, unitPrice: x.unitPrice }));
-        const payload = { requestId: page.dataset.requestId, direct, items };
+        const payload = { requestId: page.dataset.requestId, direct, items, purchaseType: page.dataset.purchaseType || "FixedPrice" };
+        if (page.dataset.offerId) payload.offerId = Number(page.dataset.offerId);
         if (signedIn) payload.addressId = Number(document.querySelector('#SelectedAddressId').value);
         else {
             const data = new FormData(guestForm);
@@ -251,7 +252,15 @@
         const direct = Boolean(page.dataset.productId);
         const editable = page.dataset.cartPage === 'cart';
         const input = direct ? [{ productId: Number(page.dataset.productId), quantity: Number(page.dataset.quantity) }] : signedIn ? [] : read();
-        const lines = await request('/Cart/Preview?direct=' + direct, input);
+        let lines;
+        const purchaseType = page.dataset.purchaseType || 'FixedPrice';
+        if (purchaseType !== 'FixedPrice') {
+            const query = new URLSearchParams({ productId: page.dataset.productId, purchaseType });
+            if (page.dataset.offerId) query.set('offerId', page.dataset.offerId);
+            const res = await fetch('/Checkout/SpecialPreview?' + query, { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok || res.redirected) throw new Error('This purchase is no longer available. Review the listing or Bids / Offers.');
+            lines = await res.json();
+        } else lines = await request('/Cart/Preview?direct=' + direct, input);
         const target = page.querySelector('[data-cart-lines]');
         target.replaceChildren();
         const groups = new Map();
