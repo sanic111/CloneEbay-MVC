@@ -1,0 +1,12 @@
+using BusinessObjects.DTOs;
+using BusinessObjects.Models;
+
+namespace Services;
+
+/// <summary>Create orders (checkout) and read the order history. Owner: Member 3 / 4.</summary>
+public interface IOrderService
+{
+    ServiceResult<Order> PlaceOrder(int buyerId, int addressId, string? couponCode);
+    List<Order> GetOrderHistory(int buyerId);
+    Order? GetOrderDetail(int buyerId, int orderId);
+}

@@ -1,0 +1,121 @@
+@model ProductListViewModel
+@{
+    ViewData["Title"] = "Products";
+    var q = Model.Query;
+    var r = Model.Result;
+
+    // route values that keep every filter while moving to another page
+    Dictionary<string, string> PageRoute(int page)
+    {
+        var d = new Dictionary<string, string> { ["page"] = page.ToString() };
+        if (!string.IsNullOrWhiteSpace(q.Keyword)) d["keyword"] = q.Keyword!;
+        if (q.CategoryId.HasValue) d["categoryId"] = q.CategoryId.Value.ToString();
+        if (q.MinPrice.HasValue) d["minPrice"] = q.MinPrice.Value.ToString(CultureInfo.InvariantCulture);
+        if (q.MaxPrice.HasValue) d["maxPrice"] = q.MaxPrice.Value.ToString(CultureInfo.InvariantCulture);
+        d["sortBy"] = q.SortBy;
+        d["pageSize"] = q.PageSize.ToString();
+        return d;
+    }
+
+    var firstPage = Math.Max(1, r.Page - 3);
+    var lastPage = Math.Min(r.TotalPages, r.Page + 3);
+}
+
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <form method="get" asp-area="" asp-controller="Products" asp-action="Index" class="card card-body shadow-sm">
+            <h6 class="mb-3">Filter</h6>
+
+            <label class="form-label small mb-1" for="keyword">Name</label>
+            <input id="keyword" name="keyword" type="search" class="form-control mb-3" value="@q.Keyword" maxlength="100" placeholder="Search by name" />
+
+            <label class="form-label small mb-1" for="categoryId">Category</label>
+            <select id="categoryId" name="categoryId" class="form-select mb-3">
+                <option value="">All categories</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name (@c.ProductCount)</option>
+                }
+            </select>
+
+            <label class="form-label small mb-1">Price</label>
+            <div class="input-group mb-3">
+                <input name="minPrice" type="number" min="0" step="0.01" class="form-control" placeholder="Min"
+                       value="@(q.MinPrice?.ToString(CultureInfo.InvariantCulture))" />
+                <span class="input-group-text">-</span>
+                <input name="maxPrice" type="number" min="0" step="0.01" class="form-control" placeholder="Max"
+                       value="@(q.MaxPrice?.ToString(CultureInfo.InvariantCulture))" />
+            </div>
+
+            <label class="form-label small mb-1" for="sortBy">Sort by</label>
+            <select id="sortBy" name="sortBy" class="form-select mb-3">
+                <option value="newest" selected="@(q.SortBy == "newest")">Newest</option>
+                <option value="price_asc" selected="@(q.SortBy == "price_asc")">Price: low to high</option>
+                <option value="price_desc" selected="@(q.SortBy == "price_desc")">Price: high to low</option>
+                <option value="title" selected="@(q.SortBy == "title")">Name A-Z</option>
+            </select>
+
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary">Apply</button>
+                <a class="btn btn-outline-secondary" asp-area="" asp-controller="Products" asp-action="Index">Reset</a>
+            </div>
+        </form>
+    </aside>
+
+    <section class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Products</h4>
+            <span class="text-muted small">@r.TotalItems result(s)</span>
+        </div>
+
+        @if (r.Items.Count == 0)
+        {
+            <div class="alert alert-light border">No product matches your filter.</div>
+        }
+        else
+        {
+            <div class="row row-cols-2 row-cols-md-3 g-3">
+                @foreach (var p in r.Items)
+                {
+                    <div class="col"><partial name="_ProductCard" model="p" /></div>
+                }
+            </div>
+        }
+
+        @if (r.TotalPages > 1)
+        {
+            <nav class="mt-4" aria-label="Pages">
+                <ul class="pagination justify-content-center flex-wrap">
+                    <li class="page-item @(r.HasPrevious ? "" : "disabled")">
+                        <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.Page - 1)">&laquo;</a>
+                    </li>
+                    @if (firstPage > 1)
+                    {
+                        <li class="page-item"><a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(1)">1</a></li>
+                        if (firstPage > 2)
+                        {
+                            <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                        }
+                    }
+                    @for (var i = firstPage; i <= lastPage; i++)
+                    {
+                        <li class="page-item @(i == r.Page ? "active" : "")">
+                            <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(i)">@i</a>
+                        </li>
+                    }
+                    @if (lastPage < r.TotalPages)
+                    {
+                        if (lastPage < r.TotalPages - 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                        }
+                        <li class="page-item"><a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.TotalPages)">@r.TotalPages</a></li>
+                    }
+                    <li class="page-item @(r.HasNext ? "" : "disabled")">
+                        <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.Page + 1)">&raquo;</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </section>
+</div>

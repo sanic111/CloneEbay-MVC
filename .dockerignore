@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+**/logs/
+.git/
+.github/
+deploy/
+docs/
+database/

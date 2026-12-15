@@ -1,0 +1,28 @@
+﻿<div class="shipping-fields guest-fields" data-shipping-fields>
+    <div data-country-field>
+        <label class="shipping-field shipping-select">
+            <span>Country or region</span>
+            <select name="Country" class="form-select form-control" autocomplete="country-name" required><option value="">Loading countries...</option></select>
+        </label>
+    </div>
+    <div class="shipping-pair">
+        <label class="shipping-field"><span class="visually-hidden">First name</span><input name="firstName" placeholder="First name" autocomplete="given-name" required maxlength="50" /></label>
+        <label class="shipping-field"><span class="visually-hidden">Last name</span><input name="lastName" placeholder="Last name" autocomplete="family-name" required maxlength="50" /></label>
+    </div>
+    <div class="shipping-pair">
+        <label class="shipping-field"><span class="visually-hidden">Street address</span><input name="street" placeholder="Street address" autocomplete="address-line1" required maxlength="100" /></label>
+        <label class="shipping-field"><span class="visually-hidden">Street address 2 (optional)</span><input name="street2" placeholder="Street address 2 (optional)" autocomplete="address-line2" maxlength="100" /></label>
+    </div>
+    <div class="shipping-pair">
+        <div data-region-field><label class="shipping-field"><span>State / Province</span><input name="State" class="form-control" maxlength="50" autocomplete="address-level1" /></label></div>
+        <div data-city-field><label class="shipping-field"><span>City</span><input name="City" class="form-control" required maxlength="50" autocomplete="address-level2" /></label></div>
+    </div>
+    <small data-address-data-note class="text-muted d-none" role="status"></small>
+    <label class="shipping-field"><span>ZIP / Postal code</span><input name="postalCode" class="form-control" autocomplete="postal-code" required maxlength="20" /></label>
+    <small data-postal-hint class="text-muted d-none" role="status"></small>
+    <div class="shipping-phone">
+        <label class="shipping-field shipping-select"><span>Country code</span><select name="countryCode" class="form-select form-control" autocomplete="tel-country-code" required></select></label>
+        <label class="shipping-field"><span>Phone number</span><input name="phoneNumber" class="form-control" type="tel" autocomplete="tel-national" required maxlength="20" /></label>
+    </div>
+    <p class="shipping-note">We only use this number if there's a shipping issue.</p>
+</div>

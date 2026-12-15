@@ -1,0 +1,109 @@
+# Zero-downtime deployment skeleton (Kubernetes).  kubectl apply -f deploy/k8s/cloneebay.yaml
+# TODO (team): build/push the image, fill the secret, add a shared volume for data-protection keys
+#              and for uploaded files (or use object storage), then tune resources.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloneebay-secrets
+type: Opaque
+stringData:
+  ConnectionStrings__DefaultConnection: "Server=sql-server;Database=CloneEbayDB;User Id=sa;Password=CHANGE_ME;TrustServerCertificate=true"
+  Jwt__Key: "CHANGE_ME_TO_A_RANDOM_STRING_OF_AT_LEAST_32_CHARS"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloneebay-web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: cloneebay-web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0        # never remove an old pod before a new one is Ready -> zero downtime
+  template:
+    metadata:
+      labels:
+        app: cloneebay-web
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: web
+          image: your-registry/cloneebay-web:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: cloneebay-secrets
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: DataProtection__KeysPath
+              value: /keys
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+      volumes:
+        - name: keys
+          emptyDir: {}          # TODO: replace by a PersistentVolumeClaim (ReadWriteMany) shared by all pods
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloneebay-web
+spec:
+  selector:
+    app: cloneebay-web
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloneebay-web
+spec:
+  rules:
+    - host: cloneebay.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: cloneebay-web
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cloneebay-web
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cloneebay-web
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

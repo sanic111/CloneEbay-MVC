@@ -1,0 +1,179 @@
+@model ProductListViewModel
+@{
+    var q = Model.Query;
+    var r = Model.Result;
+
+    // keys of the simple filter form; every other key (advanced options) is carried through as hidden inputs
+    var sidebarKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "keyword", "categoryId", "minPrice", "maxPrice", "sortBy", "page", "priceEnabled", "minPriceVnd", "maxPriceVnd" };
+
+    // route values that keep every filter while moving to another page / view
+    Dictionary<string, string> Route(string? key = null, string? value = null)
+    {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in Context.Request.Query)
+            if (!kv.Key.Equals("page", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(kv.Value.ToString()))
+                d[kv.Key] = kv.Value.ToString();
+        if (key != null && value != null) d[key] = value;
+        return d;
+    }
+    Dictionary<string, string> PageRoute(int page) { var d = Route(); d["page"] = page.ToString(); return d; }
+
+    var sellerTitle = q.SellerId.HasValue ? (r.Items.Select(i => i.StoreName ?? i.SellerName).FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? "this seller") : null;
+    ViewData["Title"] = sellerTitle != null ? "Items from " + sellerTitle : "Products";
+
+    var firstPage = Math.Max(1, r.Page - 3);
+    var lastPage = Math.Min(r.TotalPages, r.Page + 3);
+    var advancedUrl = Url.Action("Advanced", "Products") + Context.Request.QueryString;
+}
+
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <form method="get" asp-area="" asp-controller="Products" asp-action="Index" class="card card-body shadow-sm">
+            <h6 class="mb-3">Filter</h6>
+            @foreach (var kv in Context.Request.Query.Where(k => !sidebarKeys.Contains(k.Key)))
+            {
+                foreach (var v in kv.Value)
+                {
+                    <input type="hidden" name="@kv.Key" value="@v" />
+                }
+            }
+
+            <label class="form-label small mb-1" for="keyword">Name</label>
+            <input id="keyword" name="keyword" type="search" class="form-control mb-3" value="@q.Keyword" maxlength="100" placeholder="Search by name" />
+
+            <label class="form-label small mb-1" for="categoryId">Category</label>
+            <select id="categoryId" name="categoryId" class="form-select mb-3">
+                <option value="">All categories</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name (@c.ProductCount)</option>
+                }
+            </select>
+
+            <label class="form-label small mb-1">Price (USD)</label>
+            <div class="input-group mb-3">
+                <input name="minPrice" type="number" min="0" step="0.01" class="form-control" placeholder="Min"
+                       value="@(q.MinPrice?.ToString(CultureInfo.InvariantCulture))" />
+                <span class="input-group-text">-</span>
+                <input name="maxPrice" type="number" min="0" step="0.01" class="form-control" placeholder="Max"
+                       value="@(q.MaxPrice?.ToString(CultureInfo.InvariantCulture))" />
+            </div>
+
+            <label class="form-label small mb-1" for="sortBy">Sort by</label>
+            <select id="sortBy" name="sortBy" class="form-select mb-3">
+                <option value="newest" selected="@(q.SortBy == "newest" || q.SortBy == "best")">Newest</option>
+                <option value="ending" selected="@(q.SortBy == "ending")">Ending soonest</option>
+                <option value="price_asc" selected="@(q.SortBy == "price_asc")">Price: low to high</option>
+                <option value="price_desc" selected="@(q.SortBy == "price_desc")">Price: high to low</option>
+                <option value="shipprice_asc" selected="@(q.SortBy == "shipprice_asc")">Price + shipping: lowest</option>
+                <option value="shipprice_desc" selected="@(q.SortBy == "shipprice_desc")">Price + shipping: highest</option>
+                <option value="title" selected="@(q.SortBy == "title")">Name A-Z</option>
+            </select>
+
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary">Apply</button>
+                <a class="btn btn-outline-secondary" asp-area="" asp-controller="Products" asp-action="Index">Reset</a>
+                <a class="btn btn-link" href="@advancedUrl">Advanced search</a>
+            </div>
+        </form>
+    </aside>
+
+    <section class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h4 class="mb-0">@(sellerTitle != null ? "Items from " + sellerTitle : "Products")</h4>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-muted small">@r.TotalItems.ToString("N0", CultureInfo.InvariantCulture) result(s)</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="View results">
+                    <a class="btn @(q.View == "list" ? "btn-dark" : "btn-outline-secondary")" asp-action="Index" asp-all-route-data="@Route("view", "list")">List</a>
+                    <a class="btn @(q.View == "gallery" ? "btn-dark" : "btn-outline-secondary")" asp-action="Index" asp-all-route-data="@Route("view", "gallery")">Gallery</a>
+                </div>
+            </div>
+        </div>
+
+        @if (q.IsAdvanced)
+        {
+            <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+                <span class="small">Advanced search options are applied.</span>
+                <a class="small" href="@advancedUrl">Modify search</a>
+            </div>
+        }
+
+        @if (r.Items.Count == 0)
+        {
+            <div class="alert alert-light border">No product matches your filter.</div>
+        }
+        else if (q.View == "list")
+        {
+            <div class="prow-list">
+                @foreach (var p in r.Items)
+                {
+                    <partial name="_ProductRow" model="p" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-2 row-cols-md-3 g-3">
+                @foreach (var p in r.Items)
+                {
+                    <div class="col"><partial name="_ProductCard" model="p" /></div>
+                }
+            </div>
+        }
+
+        @if (r.TotalPages > 1)
+        {
+            <nav class="mt-4" aria-label="Pages">
+                <ul class="pagination justify-content-center flex-wrap">
+                    <li class="page-item @(r.HasPrevious ? "" : "disabled")">
+                        <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.Page - 1)">&laquo;</a>
+                    </li>
+                    @if (firstPage > 1)
+                    {
+                        <li class="page-item"><a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(1)">1</a></li>
+                        if (firstPage > 2)
+                        {
+                            <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                        }
+                    }
+                    @for (var i = firstPage; i <= lastPage; i++)
+                    {
+                        <li class="page-item @(i == r.Page ? "active" : "")">
+                            <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(i)">@i</a>
+                        </li>
+                    }
+                    @if (lastPage < r.TotalPages)
+                    {
+                        if (lastPage < r.TotalPages - 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                        }
+                        <li class="page-item"><a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.TotalPages)">@r.TotalPages</a></li>
+                    }
+                    <li class="page-item @(r.HasNext ? "" : "disabled")">
+                        <a class="page-link" asp-action="Index" asp-all-route-data="@PageRoute(r.Page + 1)">&raquo;</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </section>
+</div>
+
+@section Styles {
+    <style>
+        .prow-list { display: grid; gap: 0; border-top: 1px solid #e5e5e5; }
+        .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-bottom: 1px solid #e5e5e5; }
+        .prow-img { display: block; aspect-ratio: 1; background: #f7f7f7; border-radius: 12px; overflow: hidden; }
+        .prow-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .prow-title { font-size: 18px; font-weight: 400; margin: 0 0 4px; }
+        .prow-title a { color: #191919; text-decoration: none; }
+        .prow-title a:hover { text-decoration: underline; }
+        .prow-sub, .prow-line { color: #707070; font-size: 14px; }
+        .prow-price { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
+        .prow-was { color: #707070; font-weight: 400; font-size: 14px; margin-left: 6px; }
+        .prow-off { color: #078332; font-size: 14px; font-weight: 600; }
+        .prow-strong { color: #191919; font-weight: 700; }
+        @@media (max-width: 575.98px) { .prow { grid-template-columns: 110px minmax(0, 1fr); gap: 12px; } .prow-title { font-size: 16px; } }
+    </style>
+}

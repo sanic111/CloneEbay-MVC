@@ -1,0 +1,304 @@
+@model AdvancedSearchViewModel
+@{
+    ViewData["Title"] = "Advanced Search";
+    ViewData["AdvancedHeader"] = true;
+    ViewData["HeaderTitle"] = "Advanced Search";
+    var q = Model.Query;
+    var mode = Model.Mode;
+    string Cls(string m) => mode == m ? "adv-nav-link is-active" : "adv-nav-link";
+    var hours = new[] { (2, "2 hours"), (4, "4 hours"), (8, "8 hours"), (12, "12 hours"), (24, "1 day"), (48, "2 days"), (72, "3 days"), (96, "4 days"), (120, "5 days"), (168, "7 days"), (240, "10 days") };
+    var check = new Microsoft.AspNetCore.Html.HtmlString("<svg class=\"adv-check\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12.500l4.500 4.500L19 7.500\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.500\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>");
+}
+
+<div class="adv">
+    <nav aria-label="breadcrumb" class="adv-crumbs">
+        <a asp-controller="Home" asp-action="Index">Home</a><span aria-hidden="true">&#8250;</span>
+        <a asp-controller="Products" asp-action="Index">Buy</a><span aria-hidden="true">&#8250;</span>
+        <span aria-current="page">Advanced search</span>
+    </nav>
+
+    <div class="adv-layout">
+        <aside class="adv-side" aria-label="Advanced search sections">
+            <h2 class="adv-side-title">Advanced search</h2>
+            <h3 class="adv-side-group">Items</h3>
+            <ul class="adv-nav">
+                <li><a class="@Cls("find")" asp-action="Advanced" data-adv-nav="find">Find items @if (mode == "find") { @check }</a></li>
+                <li><a class="@Cls("seller")" asp-action="Advanced" asp-route-mode="seller" data-adv-nav="seller">By seller @if (mode == "seller") { @check }</a></li>
+                <li><a class="@Cls("item")" asp-action="Advanced" asp-route-mode="item" data-adv-nav="item">By item number @if (mode == "item") { @check }</a></li>
+            </ul>
+            <h3 class="adv-side-group">Stores</h3>
+            <ul class="adv-nav">
+                <li><a class="@Cls("stores")" asp-action="Advanced" asp-route-mode="stores" data-adv-nav="stores">Items in stores @if (mode == "stores") { @check }</a></li>
+                <li><a class="@Cls("findstores")" asp-action="Advanced" asp-route-mode="findstores" data-adv-nav="findstores">Find stores @if (mode == "findstores") { @check }</a></li>
+            </ul>
+        </aside>
+
+        <div class="adv-content">
+
+            @* ============================================ Find items ============================================ *@
+            <section data-adv-panel="find" hidden="@(mode != "find")">
+                <h1 class="adv-h1">Find items</h1>
+                <form method="get" asp-controller="Products" asp-action="Index" id="advForm" data-adv-form novalidate>
+                    <div class="adv-block adv-first">
+                        <label class="adv-bold" for="adv-keyword">Enter keywords or item number</label>
+                        <input id="adv-keyword" name="keyword" type="search" class="adv-input adv-w-lg" maxlength="100" value="@q.Keyword" placeholder="Enter keywords or item number" autocomplete="off" />
+
+                        <label class="adv-plain" for="adv-kwmode">Keyword options</label>
+                        <select id="adv-kwmode" name="keywordMode" class="adv-select adv-w-md">
+                            <option value="all" selected="@(q.KeywordMode == "all")">All words, any order</option>
+                            <option value="any" selected="@(q.KeywordMode == "any")">Any words, any order</option>
+                            <option value="exact" selected="@(q.KeywordMode == "exact")">Exact words, exact order</option>
+                            <option value="exactany" selected="@(q.KeywordMode == "exactany")">Exact words, any order</option>
+                        </select>
+
+                        <label class="adv-plain" for="adv-exclude">Exclude words from your search</label>
+                        <input id="adv-exclude" name="exclude" class="adv-input adv-w-sm" maxlength="100" value="@q.Exclude" autocomplete="off" />
+
+                        <label class="adv-plain" for="adv-category">In this category</label>
+                        <select id="adv-category" name="categoryId" class="adv-select adv-w-md">
+                            <option value="">All Categories</option>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name</option>
+                            }
+                        </select>
+
+                        <div class="adv-search-row">
+                            <button type="submit" class="adv-btn">Search</button>
+                            <span>See general <a href="#" data-adv-tips>search tips</a> or <a href="#" data-adv-tips>using advanced search options</a></span>
+                        </div>
+                        <div class="adv-tips" data-adv-tipbox hidden>
+                            Words are matched against item titles. Use <em>Keyword options</em> to match any word or an exact phrase, <em>Exclude words</em> to remove results, and tick
+                            <em>Title and description</em> to search the full listing. Typing a 12-digit item number opens that item.
+                        </div>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Search Including</h2>
+                        <label class="adv-check-row"><input type="checkbox" name="inDescription" value="true" checked="@q.InDescription" /><span>Title and description</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="completed" value="true" checked="@q.Completed" /><span>Completed items</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="soldOnly" value="true" checked="@q.SoldOnly" /><span>Sold items</span></label>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Price</h2>
+                        <div class="adv-inline">
+                            <label class="adv-check-row"><input type="checkbox" name="priceEnabled" value="true" checked="@(q.PriceEnabled)" /><span>Show items priced from VND</span></label>
+                            <input name="minPriceVnd" type="number" min="0" step="any" class="adv-input adv-w-price" placeholder="Min price" aria-label="Minimum price in VND" data-adv-enables="priceEnabled" value="@q.MinPriceVnd?.ToString(CultureInfo.InvariantCulture)" />
+                            <span>to VND</span>
+                            <input name="maxPriceVnd" type="number" min="0" step="any" class="adv-input adv-w-price" placeholder="Max price" aria-label="Maximum price in VND" data-adv-enables="priceEnabled" value="@q.MaxPriceVnd?.ToString(CultureInfo.InvariantCulture)" />
+                        </div>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Buying Format</h2>
+                        <label class="adv-radio-row"><input type="radio" name="format" value="offers" checked="@(q.Format == "offers")" /><span>Accepts offers</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="format" value="auction" checked="@(q.Format == "auction")" /><span>Auction</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="format" value="buynow" checked="@(q.Format == "buynow")" /><span>Buy It Now</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="format" value="classified" checked="@(q.Format == "classified")" /><span>Classified ads</span></label>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Condition</h2>
+                        <label class="adv-radio-row"><input type="radio" name="condition" value="new" checked="@(q.Condition == "new")" /><span>New</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="condition" value="used" checked="@(q.Condition == "used")" /><span>Used</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="condition" value="unspecified" checked="@(q.Condition == "unspecified")" /><span>Not specified</span></label>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Show Results</h2>
+                        <label class="adv-check-row"><input type="checkbox" name="freeReturns" value="true" checked="@q.FreeReturns" /><span>Free returns</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="returnsAccepted" value="true" checked="@q.ReturnsAccepted" /><span>Returns accepted</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="authorizedSeller" value="true" checked="@q.AuthorizedSeller" /><span>Authorized seller</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="deals" value="true" checked="@q.Deals" /><span>Deals and savings</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="saleItems" value="true" checked="@q.SaleItems" /><span>Sale items</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="lots" value="true" checked="@q.Lots" /><span>Listed as lots</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="charity" value="true" checked="@q.Charity" /><span>Benefits charity</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="authGuarantee" value="true" checked="@q.AuthGuarantee" /><span>Authenticity Guarantee</span></label>
+
+                        <div class="adv-inline adv-mt">
+                            <label class="adv-check-row"><input type="checkbox" name="endingEnabled" value="true" checked="@q.EndingEnabled" /><span>Items</span></label>
+                            <select name="endingOp" class="adv-select adv-w-sel" aria-label="Ending" data-adv-enables="endingEnabled">
+                                <option value="within" selected="@(q.EndingOp == "within")">Ending within</option>
+                                <option value="more" selected="@(q.EndingOp == "more")">Ending in more than</option>
+                            </select>
+                            <select name="endingHours" class="adv-select adv-w-sel2" aria-label="Time" data-adv-enables="endingEnabled">
+                                @foreach (var (h, label) in hours)
+                                {
+                                    <option value="@h" selected="@(q.EndingHours == h)">@label</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adv-inline">
+                            <label class="adv-check-row"><input type="checkbox" name="bidsEnabled" value="true" checked="@q.BidsEnabled" /><span>Number of bids from</span></label>
+                            <input name="minBids" type="number" min="0" class="adv-input adv-w-price" placeholder="Min bid count" aria-label="Minimum bid count" data-adv-enables="bidsEnabled" value="@q.MinBids" />
+                            <span>to</span>
+                            <input name="maxBids" type="number" min="0" class="adv-input adv-w-price" placeholder="Max bid count" aria-label="Maximum bid count" data-adv-enables="bidsEnabled" value="@q.MaxBids" />
+                        </div>
+                        <div class="adv-inline">
+                            <label class="adv-check-row"><input type="checkbox" name="qtyEnabled" value="true" checked="@q.QtyEnabled" /><span>Multiple items from</span></label>
+                            <input name="minQty" type="number" min="0" class="adv-input adv-w-price" placeholder="Min quantity" aria-label="Minimum quantity" data-adv-enables="qtyEnabled" value="@q.MinQty" />
+                            <span>to</span>
+                            <input name="maxQty" type="number" min="0" class="adv-input adv-w-price" placeholder="Max quantity" aria-label="Maximum quantity" data-adv-enables="qtyEnabled" value="@q.MaxQty" />
+                        </div>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Shipping Options</h2>
+                        <label class="adv-check-row"><input type="checkbox" name="freeShipping" value="true" checked="@q.FreeShipping" /><span>Free shipping</span></label>
+                        <label class="adv-check-row"><input type="checkbox" name="localPickup" value="true" checked="@q.LocalPickup" /><span>Local pickup</span></label>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Item Location</h2>
+                        <label class="adv-radio-row"><input type="radio" name="location" value="default" checked="@(q.Location == "default")" /><span>Default</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="location" value="us" checked="@(q.Location == "us")" /><span>US Only</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="location" value="na" checked="@(q.Location == "na")" /><span>North America</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="location" value="ww" checked="@(q.Location == "ww")" /><span>Worldwide</span></label>
+                        <div class="adv-inline">
+                            <label class="adv-radio-row"><input type="radio" name="location" value="located" checked="@(q.Location == "located")" /><span>Located in</span></label>
+                            <select name="locatedIn" class="adv-select adv-w-country" aria-label="Located in" data-adv-selects-radio="located">
+                                @foreach (var (code, name) in Model.Countries)
+                                {
+                                    <option value="@code" selected="@((q.LocatedIn ?? "US") == code)">@name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adv-inline">
+                            <label class="adv-radio-row"><input type="radio" name="location" value="available" checked="@(q.Location == "available")" /><span>Available to</span></label>
+                            <select name="availableTo" class="adv-select adv-w-country" aria-label="Available to" data-adv-selects-radio="available">
+                                @foreach (var (code, name) in Model.Countries)
+                                {
+                                    <option value="@code" selected="@((q.AvailableTo ?? "US") == code)">@name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="adv-block">
+                        <h2 class="adv-group">Sellers</h2>
+                        <label class="adv-check-row"><input type="checkbox" name="sellersEnabled" value="true" checked="@q.SellersEnabled" /><span>Only show items from:</span></label>
+                        <div class="adv-indent">
+                            <label class="adv-radio-row"><input type="radio" name="sellersKind" value="specific" checked disabled /><span>Specific sellers (enter sellers' user IDs)</span></label>
+                            <div class="adv-inline adv-indent">
+                                <select name="sellerMode" class="adv-select adv-w-inc" aria-label="Include or exclude" data-adv-enables="sellersEnabled">
+                                    <option value="include" selected="@(q.SellerMode == "include")">Include</option>
+                                    <option value="exclude" selected="@(q.SellerMode == "exclude")">Exclude</option>
+                                </select>
+                                <input name="sellers" class="adv-input adv-w-sm" aria-label="Seller names" maxlength="200" value="@q.Sellers" data-adv-enables="sellersEnabled" />
+                            </div>
+                            <p class="adv-help adv-indent">Enter seller's name or multiple seller names separated by a comma or a space</p>
+                        </div>
+                    </div>
+
+                    <div class="adv-block adv-last">
+                        <label class="adv-plain" for="adv-sort">Sort By</label>
+                        <select id="adv-sort" name="sortBy" class="adv-select adv-w-sm">
+                            <option value="">- Select -</option>
+                            <option value="best" selected="@(q.SortBy == "best")">Best Match</option>
+                            <option value="ending" selected="@(q.SortBy == "ending")">Time: ending soonest</option>
+                            <option value="newest" selected="@(q.SortBy == "newest" && Context.Request.Query.ContainsKey("sortBy"))">Time: newly listed</option>
+                            <option value="shipprice_asc" selected="@(q.SortBy == "shipprice_asc")">Price + Shipping: lowest first</option>
+                            <option value="shipprice_desc" selected="@(q.SortBy == "shipprice_desc")">Price + Shipping: highest first</option>
+                            <option value="price_asc" selected="@(q.SortBy == "price_asc")">Price: lowest first</option>
+                            <option value="price_desc" selected="@(q.SortBy == "price_desc")">Price: highest first</option>
+                        </select>
+
+                        <label class="adv-plain" for="adv-view">View Results</label>
+                        <select id="adv-view" name="view" class="adv-select adv-w-sm">
+                            <option value="">- Select -</option>
+                            <option value="list" selected="@(q.View == "list")">List view</option>
+                            <option value="gallery" selected="@(q.View == "gallery" && Context.Request.Query.ContainsKey("view"))">Gallery view</option>
+                        </select>
+
+                        <label class="adv-plain" for="adv-size">Results Per Page</label>
+                        <select id="adv-size" name="pageSize" class="adv-select adv-w-sm">
+                            <option value="">- Select -</option>
+                            @foreach (var n in new[] { 25, 50, 100, 200 })
+                            {
+                                <option value="@n" selected="@(q.PageSize == n)">@n</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="adv-search-row adv-final">
+                        <button type="submit" class="adv-btn">Search</button>
+                        <a class="adv-clear" asp-action="Advanced" data-adv-clear>Clear options</a>
+                    </div>
+                </form>
+            </section>
+
+            @* ============================================ By seller ============================================ *@
+            <section data-adv-panel="seller" hidden="@(mode != "seller")">
+                <h1 class="adv-h1">Items by seller</h1>
+                <form method="get" asp-controller="Products" asp-action="Index" data-adv-simple>
+                    <input type="hidden" name="sellersEnabled" value="true" />
+                    <div class="adv-block adv-first">
+                        <label class="adv-bold" for="adv-seller-names">Enter seller's user ID</label>
+                        <input id="adv-seller-names" name="sellers" class="adv-input adv-w-lg" maxlength="200" required value="@q.Sellers" autocomplete="off" />
+                        <p class="adv-help">Enter seller's name or multiple seller names separated by a comma or a space</p>
+                        <label class="adv-radio-row"><input type="radio" name="sellerMode" value="include" checked="@(q.SellerMode != "exclude")" /><span>Include only items from these sellers</span></label>
+                        <label class="adv-radio-row"><input type="radio" name="sellerMode" value="exclude" checked="@(q.SellerMode == "exclude")" /><span>Exclude items from these sellers</span></label>
+                        <label class="adv-plain" for="adv-seller-kw">Keywords (optional)</label>
+                        <input id="adv-seller-kw" name="keyword" class="adv-input adv-w-md" maxlength="100" value="@q.Keyword" autocomplete="off" />
+                        <div class="adv-search-row"><button type="submit" class="adv-btn">Search</button></div>
+                    </div>
+                </form>
+            </section>
+
+            @* ============================================ By item number ============================================ *@
+            <section data-adv-panel="item" hidden="@(mode != "item")">
+                <h1 class="adv-h1">Find by item number</h1>
+                <form method="get" asp-controller="Products" asp-action="Item" data-adv-simple>
+                    <div class="adv-block adv-first">
+                        <label class="adv-bold" for="adv-item-number">Item number</label>
+                        <input id="adv-item-number" name="number" class="adv-input adv-w-md" inputmode="numeric" maxlength="16" required placeholder="e.g. 100000000001" autocomplete="off" />
+                        <p class="adv-help">The item number is shown on the item page under "About this item".</p>
+                        <div class="adv-search-row"><button type="submit" class="adv-btn">Search</button></div>
+                    </div>
+                </form>
+            </section>
+
+            @* ============================================ Items in stores ============================================ *@
+            <section data-adv-panel="stores" hidden="@(mode != "stores")">
+                <h1 class="adv-h1">Items in stores</h1>
+                <form method="get" asp-controller="Products" asp-action="Index" data-adv-simple>
+                    <div class="adv-block adv-first">
+                        <label class="adv-bold" for="adv-store-name">Store name</label>
+                        <input id="adv-store-name" name="store" class="adv-input adv-w-md" maxlength="100" required value="@q.Store" autocomplete="off" />
+                        <label class="adv-plain" for="adv-store-kw">Keywords (optional)</label>
+                        <input id="adv-store-kw" name="keyword" class="adv-input adv-w-md" maxlength="100" value="@q.Keyword" autocomplete="off" />
+                        <label class="adv-plain" for="adv-store-cat">In this category</label>
+                        <select id="adv-store-cat" name="categoryId" class="adv-select adv-w-md">
+                            <option value="">All Categories</option>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name</option>
+                            }
+                        </select>
+                        <div class="adv-search-row"><button type="submit" class="adv-btn">Search</button></div>
+                    </div>
+                </form>
+            </section>
+
+            @* ============================================ Find stores ============================================ *@
+            <section data-adv-panel="findstores" hidden="@(mode != "findstores")">
+                <h1 class="adv-h1">Find stores</h1>
+                <form method="get" asp-controller="Products" asp-action="Stores" data-adv-simple>
+                    <div class="adv-block adv-first">
+                        <label class="adv-bold" for="adv-find-store">Store name or keywords</label>
+                        <input id="adv-find-store" name="q" class="adv-input adv-w-md" maxlength="100" autocomplete="off" />
+                        <div class="adv-search-row"><button type="submit" class="adv-btn">Search</button></div>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/advanced-search.css" asp-append-version="true" />
+}
+@section Scripts {
+    <script src="~/js/advanced-search.js" asp-append-version="true"></script>
+}

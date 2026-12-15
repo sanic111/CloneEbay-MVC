@@ -1,0 +1,11 @@
+﻿@{
+    ViewData["Title"] = "Shipping addresses";
+}
+<section class="buyer-cart checkout-address-book">
+    <h1 class="buyer-heading">Shipping addresses</h1>
+    <partial name="_AddressManager" model="false" />
+</section>
+@section Scripts {
+    <script src="~/js/address-form.js" asp-append-version="true"></script>
+    <script src="~/js/addresses.js" asp-append-version="true"></script>
+}
