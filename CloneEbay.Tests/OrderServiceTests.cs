@@ -24,6 +24,11 @@ public class OrderServiceTests
         public Order Add(Order entity) => throw new NotImplementedException();
         public bool Update(Order entity) => throw new NotImplementedException();
         public bool Delete(int id) => throw new NotImplementedException();
+        public List<Order> GetByBuyer(int buyerId) => throw new NotImplementedException();
+        public Order? GetByIdForBuyer(int orderId, int buyerId) => throw new NotImplementedException();
+        public Order? GetByIdForGuest(int orderId, Guid checkoutRequestId) => throw new NotImplementedException();
+        public bool UpdateStatus(int orderId, string status) => throw new NotImplementedException();
+        public (bool Success, string Error) CancelPending(int orderId, int buyerId) => throw new NotImplementedException();
     }
     private static OrderService Build(RecordingOrderRepository repo) => new(repo, new OrderItemRepository(), new AddressService(new AddressRepository()));
     private static PlaceOrderRequest Input() => new()

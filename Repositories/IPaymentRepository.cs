@@ -4,5 +4,6 @@ namespace Repositories;
 
 public interface IPaymentRepository : IBaseRepository<Payment>
 {
-    // TODO(Member 4): declare Payment-specific queries here and implement them in PaymentRepository.
+    Payment? GetByOrderId(int orderId);
+    List<Payment> GetByUserId(int userId);
 }

@@ -83,25 +83,36 @@
             };
         }
         try {
-            const res = await fetch('/Checkout/PlaceOrder', {
+            const paymentMethod = page.querySelector('[data-payment-method]:checked')?.value || 'PayPal';
+            const res = await fetch('/Checkout/ConfirmAndPay', {
                 method: 'POST', credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(payload)
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({ order: payload, paymentMethod })
             });
-            if (!res.ok || res.redirected) throw new Error('Order request failed. Retry the same button before refreshing.');
+            if (!res.ok || res.redirected) throw new Error('Payment request failed. Retry the same button before refreshing.');
             const result = await res.json();
             if (!result.success) throw new Error(result.message);
             completed = true;
             resultBox.className = 'mt-3 alert alert-success';
-            resultBox.textContent = 'Order #' + result.orderId + ' created. Total: ' + money(result.total) + '. Status: ' + result.status + ' (unpaid).';
+            resultBox.replaceChildren();
+            resultBox.append(
+                element('div', 'fw-semibold', 'Order #' + result.orderId + ' — ' + result.orderStatus + ' (' + result.paymentMethod + ': ' + result.paymentStatus + ')'),
+                element('div', 'small mt-1', 'Total: ' + money(result.total) + ' · Transaction ID: ' + (result.transactionId || '-'))
+            );
+            if (result.detailUrl) {
+                const detailLink = link('View order details →', result.detailUrl);
+                detailLink.className = 'btn btn-sm btn-primary mt-2';
+                resultBox.append(detailLink);
+            }
             if (!signedIn && !direct) {
                 // Remove only purchased quantities; keep items added in another tab during checkout.
                 try {
                     const ordered = new Map(items.map(x => [x.productId, x.quantity]));
                     save(read().map(x => ({ ...x, quantity: x.quantity - (ordered.get(x.productId) || 0) })).filter(x => x.quantity > 0));
-                } catch (_) { resultBox.textContent += ' Your order is saved, but the local cart could not be updated.'; }
+                } catch (_) { resultBox.append(element('div', 'small mt-1', 'Your order is saved, but the local cart could not be updated.')); }
             }
-            try { await count(); } catch (_) { resultBox.textContent += ' Refresh to update your cart count.'; }
-            page.querySelectorAll('[data-address-manager] button, [data-guest-address-change], [data-guest-address-form] button').forEach(b => b.disabled = true);
+            try { await count(); } catch (_) { resultBox.append(element('div', 'small mt-1', 'Refresh to update your cart count.')); }
+            page.querySelectorAll('[data-address-manager] button, [data-guest-address-change], [data-guest-address-form] button, [data-payment-method]').forEach(b => b.disabled = true);
         } catch (err) { showError(err, page); }
         finally { placing = false; updatePlaceButton(); }
     });

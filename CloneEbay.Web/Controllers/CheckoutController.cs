@@ -16,9 +16,15 @@ public class CheckoutController : Controller
     private readonly ICartService _cart;
     private readonly IAddressService _addresses;
     private readonly IOrderService _orders;
-    private readonly IWebHostEnvironment _env;
-    public CheckoutController(ICartService cart, IAddressService addresses, IOrderService orders, IWebHostEnvironment env)
-    { _cart = cart; _addresses = addresses; _orders = orders; _env = env; }
+    private readonly IPaymentService _payments;
+
+    public CheckoutController(ICartService cart, IAddressService addresses, IOrderService orders, IPaymentService payments)
+    {
+        _cart = cart;
+        _addresses = addresses;
+        _orders = orders;
+        _payments = payments;
+    }
 
     [HttpPost]
     public IActionResult BuyNow(int productId, int quantity = 1, string? checkoutMode = null)
@@ -45,20 +51,7 @@ public class CheckoutController : Controller
     {
         if (!ModelState.IsValid || quantity <= 0 || (productId.HasValue && productId.Value <= 0)) return BadRequest();
         var userId = User.GetUserId();
-        if (!PurchaseRules.ValidSource(purchaseType, offerId)) return BadRequest();
-        if (PurchaseRules.IsSpecial(purchaseType))
-        {
-            if (!productId.HasValue || quantity != 1) return BadRequest();
-            if (userId <= 0) return RedirectToAction("Login", "Auth", new { returnUrl = Url.Action(nameof(Index), "Checkout", new { productId, quantity, purchaseType, offerId }) });
-            if (_orders.QuoteSpecial(userId, productId.Value, purchaseType, offerId) == null)
-            {
-                TempData["Error"] = "This purchase is not available. Review your item, bids or offers.";
-                if (purchaseType == PurchaseRules.AuctionBuyItNow) return RedirectToAction("Details", "Products", new { id = productId });
-                return RedirectToAction("Index", "BuyingActivity", new { tab = purchaseType == PurchaseRules.BestOffer ? "offers" : "bids" });
-            }
-            return View(new CheckoutStartViewModel { ProductId = productId, Quantity = 1, PurchaseType = purchaseType, OfferId = offerId, EnableTestOrder = _env.IsDevelopment() });
-        }
-        var vm = new CheckoutStartViewModel { ProductId = productId, Quantity = quantity, ShowChoice = userId <= 0 && !guest, IsGuest = userId <= 0 && guest, EnableTestOrder = _env.IsDevelopment() };
+        var vm = new CheckoutStartViewModel { ProductId = productId, Quantity = quantity, ShowChoice = userId <= 0 && !guest, IsGuest = userId <= 0 && guest, EnableTestOrder = false };
         if (productId.HasValue)
         {
             var line = _cart.Quote(new() { new CartInput { ProductId = productId.Value, Quantity = quantity } })[0];
@@ -71,31 +64,55 @@ public class CheckoutController : Controller
         }
         return View(vm);
     }
-    [HttpGet]
-    public IActionResult SpecialPreview(int productId, string purchaseType, int? offerId)
-    {
-        if (!ModelState.IsValid || User.GetUserId() <= 0) return Unauthorized();
-        var line = _orders.QuoteSpecial(User.GetUserId(), productId, purchaseType, offerId);
-        if (line == null) return Conflict(new { message = "This purchase is no longer available. Review the listing or Bids / Offers." });
-        return Json(new[] { line });
-    }
 
-    // Test endpoint for Member 3: creates an unpaid order, not a successful payment.
+    /// <summary>Production Confirm &amp; Pay flow (Member 3 + Member 4):
+    /// creates/reuses the Pending order by RequestId, then charges via IPaymentService without duplicating stock deductions.</summary>
     [HttpPost]
-    public IActionResult PlaceOrder([FromBody] PlaceOrderRequest? request)
+    public IActionResult ConfirmAndPay([FromBody] ConfirmCheckoutRequest? request)
     {
-        if (!_env.IsDevelopment()) return NotFound();
-        if (!ModelState.IsValid || request == null) return BadRequest();
+        if (!ModelState.IsValid || request == null || request.Order == null) return BadRequest();
+        if (string.IsNullOrWhiteSpace(request.PaymentMethod))
+            return Json(new { success = false, message = "Please select a payment method." });
+
         var userId = User.GetUserId();
-        var result = _orders.PlaceOrder(userId > 0 ? userId : (int?)null, request);
-        // Return only non-sensitive confirmation data; do not expose GuestEmail or request ID.
+        int? buyerId = userId > 0 ? userId : null;
+
+        var orderResult = _orders.PlaceOrder(buyerId, request.Order);
+        if (!orderResult.Success || orderResult.Data == null)
+        {
+            return Json(new { success = false, message = orderResult.Message });
+        }
+
+        var order = orderResult.Data;
+        var payResult = buyerId.HasValue
+            ? _payments.Pay(order.Id, buyerId.Value, request.PaymentMethod)
+            : _payments.PayForGuest(order.Id, request.Order.RequestId, request.PaymentMethod);
+
+        if (!payResult.Success || payResult.Data == null)
+        {
+            return Json(new
+            {
+                success = false,
+                message = payResult.Message,
+                orderId = order.Id,
+                orderStatus = order.Status,
+                detailUrl = buyerId.HasValue ? Url.Action("Details", "Orders", new { id = order.Id }) : null
+            });
+        }
+
+        var payment = payResult.Data;
+        var finalOrderStatus = string.Equals(payment.Method, "COD", StringComparison.OrdinalIgnoreCase) ? "Confirmed" : "Paid";
         return Json(new
         {
-            success = result.Success,
-            message = result.Message,
-            orderId = result.Data?.Id,
-            total = result.Data?.TotalPrice,
-            status = result.Data?.Status
+            success = true,
+            message = payResult.Message,
+            orderId = order.Id,
+            total = payment.Amount ?? order.TotalPrice,
+            orderStatus = finalOrderStatus,
+            paymentStatus = payment.Status,
+            paymentMethod = payment.Method,
+            transactionId = payment.TransactionId,
+            detailUrl = buyerId.HasValue ? Url.Action("Details", "Orders", new { id = order.Id }) : null
         });
     }
 

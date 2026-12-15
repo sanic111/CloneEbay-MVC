@@ -1,0 +1,48 @@
+@model CloneEbay.Web.ViewModels.CreateReturnViewModel
+@{
+    ViewData["Title"] = "Request a return";
+}
+
+<div class="ebay-container py-4">
+    <div class="mb-3">
+        <a asp-action="Index" class="text-decoration-none small">&larr; Back to Return requests</a>
+        <h1 class="h3 mb-0 mt-1">Request a return</h1>
+    </div>
+
+    <div class="card shadow-sm" style="max-width: 640px;">
+        <div class="card-body">
+            @if (Model.EligibleOrders.Count == 0)
+            {
+                <p class="text-muted mb-3">You don't have any delivered orders eligible for a return request.</p>
+                <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary">View my orders</a>
+            }
+            else
+            {
+                <form asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="OrderId" class="form-label fw-semibold">Delivered order</label>
+                        <select asp-for="OrderId" class="form-select">
+                            <option value="">-- Select an order --</option>
+                            @foreach (var o in Model.EligibleOrders)
+                            {
+                                <option value="@o.Id">Order #@o.Id — $@((o.TotalPrice ?? 0m).ToString("N2")) (@(o.OrderDate?.ToString("yyyy-MM-dd") ?? "-"))</option>
+                            }
+                        </select>
+                        <span asp-validation-for="OrderId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Reason" class="form-label fw-semibold">Reason for return</label>
+                        <textarea asp-for="Reason" class="form-control" rows="4" placeholder="Describe the issue with your order..."></textarea>
+                        <span asp-validation-for="Reason" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Submit return request</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

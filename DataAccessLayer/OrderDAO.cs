@@ -209,4 +209,75 @@ public sealed class OrderDAO : BaseDAO<Order>
             return (order, "");
         });
     }
+
+    public List<Order> GetByBuyer(int buyerId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .Where(o => o.BuyerId == buyerId)
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+            .ToList();
+    }
+
+    public Order? GetByIdForBuyer(int orderId, int buyerId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+    }
+
+    public bool UpdateStatus(int orderId, string status)
+    {
+        using var db = NewContext();
+        var order = db.Orders.FirstOrDefault(o => o.Id == orderId);
+        if (order == null) return false;
+        order.Status = status;
+        return db.SaveChanges() > 0;
+    }
+
+    public Order? GetByIdForGuest(int orderId, Guid checkoutRequestId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .FirstOrDefault(o => o.Id == orderId && o.BuyerId == null && o.CheckoutRequestId == checkoutRequestId);
+    }
+
+    /// <summary>Atomically cancels a Pending order owned by the buyer and restores reserved inventory once.</summary>
+    public (bool Success, string Error) CancelPending(int orderId, int buyerId)
+    {
+        using var context = NewContext();
+        return context.Database.CreateExecutionStrategy().Execute<(bool Success, string Error)>(() =>
+        {
+            using var db = NewContext();
+            using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+
+            var order = db.Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+            if (order == null)
+                return (false, "Order not found.");
+
+            if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                return (false, $"Order #{order.Id} cannot be cancelled in status '{order.Status}'.");
+
+            var items = db.OrderItems.Where(i => i.OrderId == order.Id).ToList();
+            foreach (var item in items)
+            {
+                if (!item.ProductId.HasValue || (item.Quantity ?? 0) <= 0) continue;
+                var inv = db.Inventories
+                    .Where(i => i.ProductId == item.ProductId.Value)
+                    .OrderBy(i => i.Id)
+                    .FirstOrDefault();
+                if (inv != null)
+                {
+                    inv.Quantity = (inv.Quantity ?? 0) + item.Quantity!.Value;
+                    inv.LastUpdated = DateTime.UtcNow;
+                }
+            }
+
+            order.Status = "Cancelled";
+            db.SaveChanges();
+            tx.Commit();
+            return (true, "");
+        });
+    }
 }

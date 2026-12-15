@@ -31,10 +31,10 @@ Ký hiệu: `[x]` đã có code/đã thực hiện; `[ ]` chưa xác nhận ho�
 
 **Điểm tích hợp:** nút `Place order (test)` chỉ trong Development, tạo Pending, giữ tồn kho và enqueue email, chưa có Payment/Coupon. Xem [MEMBER3_FINAL_HANDOFF.md](MEMBER3_FINAL_HANDOFF.md).
 
-### Thành viên 4 – Thanh toán, lịch sử, hoàn trả  🟡
-- [ ] Thanh toán giả lập PayPal / COD (`IPaymentService` + `IPaymentGateway` trong `Services/Integration`, ghi transaction id)
-- [ ] Xem lịch sử đơn hàng: trạng thái, chi tiết từng đơn (`OrdersController`)
-- [ ] Gửi yêu cầu hoàn trả đơn hàng (`IReturnRequestService`, `ReturnsController`)
+### Thành viên 4 – Thanh toán, lịch sử, hoàn trả  ✅
+- [x] Thanh toán giả lập PayPal / COD (`IPaymentService` + `IPaymentGateway` trong `Services/Integration`, ghi transaction id, nối nút `Confirm and pay` trên Checkout, bỏ nút test)
+- [x] Xem lịch sử đơn hàng: trạng thái, chi tiết từng đơn (`OrdersController`, đọc giá snapshot `OrderItem.UnitPrice` và địa chỉ snapshot `Order.AddressId`, hỗ trợ hủy đơn `Pending` hoàn kho 1 lần trong transaction)
+- [x] Gửi yêu cầu hoàn trả đơn hàng (`IReturnRequestService`, `ReturnsController`, chỉ cho phép đơn `Delivered` và chống gửi trùng)
 
 ### Thành viên 5 – Review, Coupon, Thông báo, phi chức năng  🟡
 - [ ] Gửi đánh giá sản phẩm (sao + bình luận) – chỉ sau khi đơn đã giao (`IReviewService`)

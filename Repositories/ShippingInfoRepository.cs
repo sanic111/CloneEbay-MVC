@@ -5,6 +5,7 @@ namespace Repositories;
 
 public class ShippingInfoRepository : IShippingInfoRepository
 {
+    public ShippingInfo? GetByOrderId(int orderId) => ShippingInfoDAO.Instance.GetByOrderId(orderId);
     public List<ShippingInfo> GetAll() => ShippingInfoDAO.Instance.GetAll();
     public ShippingInfo? GetById(int id) => ShippingInfoDAO.Instance.GetById(id);
     public ShippingInfo Add(ShippingInfo entity) => ShippingInfoDAO.Instance.Add(entity);
