@@ -31,7 +31,7 @@ public static class OrderEmailRules
             State = address.State,
             PostalCode = address.PostalCode,
             Country = address.Country,
-            Total = order.TotalPrice ?? 0m,
+            Total = Math.Max(0m, (order.TotalPrice ?? 0m) - (order.DiscountAmount ?? 0m)),
             Items = items
         };
         return new OrderEmailOutbox

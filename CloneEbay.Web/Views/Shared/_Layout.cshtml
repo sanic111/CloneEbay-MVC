@@ -1,7 +1,9 @@
 @using BusinessObjects.DTOs
 @inject Services.ICategoryService CategoryService
+@inject Services.INotificationService NotificationService
 @{
     var isAuth = User.Identity?.IsAuthenticated == true;
+    var userId = User.GetUserId();
     var userName = User.Identity?.Name ?? "";
     var avatar = User.FindFirst("picture")?.Value;
 
@@ -9,6 +11,13 @@
     List<CategoryItem> navCategories;
     try { navCategories = CategoryService.GetAll(); }
     catch (Exception) { navCategories = new List<CategoryItem>(); }
+
+    var unreadNotifications = 0;
+    if (isAuth && userId > 0)
+    {
+        try { unreadNotifications = NotificationService.GetUnreadCount(userId); }
+        catch (Exception) { unreadNotifications = 0; }
+    }
 
     var controllerName = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var actionName = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
@@ -101,6 +110,10 @@
                     </span>
                     <a class="topbar-icon" asp-area="" asp-controller="Notifications" asp-action="Index" aria-label="Notifications">
                         <svg class="icon icon-lg"><use href="/images/icons.svg#bell" /></svg>
+                        @if (unreadNotifications > 0)
+                        {
+                            <span data-notif-count class="buyer-cart-count">@(unreadNotifications > 99 ? "99+" : unreadNotifications.ToString())</span>
+                        }
                     </a>
                     <a class="topbar-icon" asp-area="" asp-controller="Cart" asp-action="Index" aria-label="Cart">
                         <svg class="icon icon-lg"><use href="/images/icons.svg#cart" /></svg><span data-cart-count class="buyer-cart-count" hidden></span>

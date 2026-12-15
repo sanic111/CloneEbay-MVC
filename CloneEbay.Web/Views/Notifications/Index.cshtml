@@ -1,0 +1,137 @@
+@model CloneEbay.Web.ViewModels.NotificationIndexViewModel
+@using BusinessObjects.DTOs
+@{
+    ViewData["Title"] = "Notifications";
+    var isAll = string.IsNullOrWhiteSpace(Model.ActiveType);
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">
+                Notifications
+                @if (Model.UnreadCount > 0)
+                {
+                    <span class="badge bg-danger ms-1 fs-6 align-middle">@Model.UnreadCount unread</span>
+                }
+            </h1>
+            <p class="text-muted small mb-0">Stay updated on your orders, promotions, and product feedback.</p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.UnreadCount > 0)
+            {
+                <form asp-action="MarkAllAsRead" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="type" value="@Model.ActiveType" />
+                    <input type="hidden" name="unreadOnly" value="@Model.UnreadOnly" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Mark all as read</button>
+                </form>
+            }
+            <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary btn-sm">My orders</a>
+            <a asp-controller="Coupons" asp-action="Index" class="btn btn-outline-secondary btn-sm">Coupons</a>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <ul class="nav nav-pills gap-1">
+            <li class="nav-item">
+                <a class="nav-link @(isAll ? "active" : "")"
+                   asp-action="Index"
+                   asp-route-unreadOnly="@Model.UnreadOnly">All (@Model.TotalCount)</a>
+            </li>
+            @foreach (var tab in NotificationTypes.All)
+            {
+                var active = string.Equals(Model.ActiveType, tab, StringComparison.OrdinalIgnoreCase);
+                <li class="nav-item">
+                    <a class="nav-link @(active ? "active" : "")"
+                       asp-action="Index"
+                       asp-route-type="@tab"
+                       asp-route-unreadOnly="@Model.UnreadOnly">@tab</a>
+                </li>
+            }
+        </ul>
+
+        <a class="btn btn-sm @(Model.UnreadOnly ? "btn-dark" : "btn-outline-secondary")"
+           asp-action="Index"
+           asp-route-type="@Model.ActiveType"
+           asp-route-unreadOnly="@(!Model.UnreadOnly)">
+            @(Model.UnreadOnly ? "Showing unread only ✓" : "Unread only")
+        </a>
+    </div>
+
+    @if (Model.Notifications.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5 text-muted">
+                <p class="mb-2">No notifications match this filter.</p>
+                @if (!isAll || Model.UnreadOnly)
+                {
+                    <a asp-action="Index" class="btn btn-outline-primary btn-sm">Show all notifications</a>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="list-group shadow-sm">
+            @foreach (var n in Model.Notifications)
+            {
+                var badgeClass = n.Type switch
+                {
+                    NotificationTypes.Promotion => "bg-success",
+                    NotificationTypes.Feedback => "bg-info text-dark",
+                    _ => "bg-primary"
+                };
+                <div class="list-group-item py-3 @(n.IsRead ? "" : "bg-primary bg-opacity-10")" style="@(n.IsRead ? null : "border-left: 4px solid #3665f3;")">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="badge @badgeClass">@n.Type</span>
+                                @if (!n.IsRead)
+                                {
+                                    <span class="badge bg-danger">New</span>
+                                }
+                                <strong class="@(n.IsRead ? "fw-semibold" : "fw-bold")">@n.Title</strong>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(n.Content))
+                            {
+                                <p class="mb-1 text-body-secondary small">@n.Content</p>
+                            }
+                            <div class="small text-muted d-flex flex-wrap align-items-center gap-3">
+                                <span>@n.CreatedAt.ToString("dd/MM/yyyy HH:mm") UTC</span>
+                                @if (n.Type == NotificationTypes.Promotion)
+                                {
+                                    <a asp-controller="Coupons" asp-action="Index" class="text-decoration-none">View coupons &rarr;</a>
+                                }
+                                else if (n.Type == NotificationTypes.Feedback)
+                                {
+                                    <a asp-controller="Reviews" asp-action="Index" class="text-decoration-none">My reviews &rarr;</a>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Orders" asp-action="Index" class="text-decoration-none">My orders &rarr;</a>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!n.IsRead)
+                        {
+                            <form asp-action="MarkAsRead" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@n.Id" />
+                                <input type="hidden" name="type" value="@Model.ActiveType" />
+                                <input type="hidden" name="unreadOnly" value="@Model.UnreadOnly" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Mark as read</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="small text-muted">Read</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

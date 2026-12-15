@@ -227,7 +227,15 @@
     </section>
 
     <section class="pd-section" id="reviews">
-        <h2>Product reviews (@p.ReviewCount)</h2>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="mb-0">Product reviews (@p.ReviewCount)</h2>
+            @if (Model.CanReview)
+            {
+                <a asp-controller="Reviews" asp-action="Create" asp-route-productId="@p.Id" asp-route-returnUrl="@(returnUrl + "#reviews")" class="btn btn-primary btn-sm">
+                    Write a review
+                </a>
+            }
+        </div>
         <p>
             <span class="text-warning">@UiHelpers.Stars(p.AverageRating)</span>
             @(p.AverageRating.HasValue? p.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture) : "No ratings")

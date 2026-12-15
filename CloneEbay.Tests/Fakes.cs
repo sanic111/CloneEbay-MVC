@@ -122,6 +122,18 @@ public class FakeOrderRepository : IOrderRepository
         return (true, "");
     }
 
+    public (bool Success, string Error) MarkDelivered(int orderId, int buyerId)
+    {
+        var order = Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+        if (order == null) return (false, "Order not found.");
+        if (!string.Equals(order.Status, "Paid", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(order.Status, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(order.Status, "Shipped", StringComparison.OrdinalIgnoreCase))
+            return (false, $"Order #{order.Id} cannot be marked as delivered in status '{order.Status}'.");
+        order.Status = "Delivered";
+        return (true, "");
+    }
+
     public List<Order> GetAll() => Orders.ToList();
     public Order? GetById(int id) => Orders.FirstOrDefault(o => o.Id == id);
     public Order Add(Order entity) { if (entity.Id == 0) entity.Id = _nextId++; Orders.Add(entity); return entity; }

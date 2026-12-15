@@ -148,6 +148,32 @@ public sealed class OrderDAO : BaseDAO<Order>
                     PurchaseType = request.PurchaseType
                 });
             }
+            decimal discountAmount = 0m;
+            string? appliedCouponCode = null;
+            if (!string.IsNullOrWhiteSpace(request.CouponCode))
+            {
+                var normalizedCode = CouponRules.Normalize(request.CouponCode);
+                var coupon = db.Coupons
+                    .FromSqlInterpolated($"SELECT * FROM dbo.[Coupon] WITH (UPDLOCK, HOLDLOCK) WHERE UPPER([code]) = {normalizedCode}")
+                    .AsTracking()
+                    .ToList()
+                    .SingleOrDefault();
+
+                var (validCoupon, couponError) = CouponRules.ValidateCoupon(coupon, DateTime.UtcNow);
+                if (!validCoupon || coupon == null)
+                    return (null, couponError);
+
+                var calc = CouponRules.CalculateDiscount(
+                    coupon,
+                    orderItems.Select(i => (i.ProductId ?? 0, (i.UnitPrice ?? 0m) * (i.Quantity ?? 0))));
+                if (!calc.Success)
+                    return (null, calc.Error);
+
+                discountAmount = calc.DiscountAmount;
+                appliedCouponCode = coupon.Code;
+                coupon.UsedCount += 1;
+            }
+
             // A snapshot has no UserId: it cannot appear in or be edited via any buyer's address book.
             var snapshot = new Address
             {
@@ -170,7 +196,8 @@ public sealed class OrderDAO : BaseDAO<Order>
                 OrderDate = DateTime.UtcNow,
                 TotalPrice = total,
                 Status = "Pending",
-                DiscountAmount = 0m,
+                DiscountAmount = discountAmount,
+                CouponCode = appliedCouponCode,
                 GuestEmail = buyerId.HasValue ? null : request.GuestEmail,
                 CheckoutRequestId = request.RequestId
             };
@@ -274,7 +301,51 @@ public sealed class OrderDAO : BaseDAO<Order>
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(order.CouponCode))
+            {
+                var normalizedCode = CouponRules.Normalize(order.CouponCode);
+                var coupon = db.Coupons
+                    .FromSqlInterpolated($"SELECT * FROM dbo.[Coupon] WITH (UPDLOCK, HOLDLOCK) WHERE UPPER([code]) = {normalizedCode}")
+                    .AsTracking()
+                    .ToList()
+                    .SingleOrDefault();
+                if (coupon != null && coupon.UsedCount > 0)
+                    coupon.UsedCount -= 1;
+            }
+
             order.Status = "Cancelled";
+            db.SaveChanges();
+            tx.Commit();
+            return (true, "");
+        });
+    }
+
+    /// <summary>Buyer confirms receipt of a Paid/Confirmed/Shipped order, marking it Delivered.</summary>
+    public (bool Success, string Error) MarkDelivered(int orderId, int buyerId)
+    {
+        using var context = NewContext();
+        return context.Database.CreateExecutionStrategy().Execute<(bool Success, string Error)>(() =>
+        {
+            using var db = NewContext();
+            using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+
+            var order = db.Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+            if (order == null)
+                return (false, "Order not found.");
+
+            var status = order.Status ?? "";
+            if (!string.Equals(status, "Paid", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(status, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(status, "Shipped", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"Order #{order.Id} cannot be marked as delivered in status '{order.Status}'.");
+            }
+
+            order.Status = "Delivered";
+            var shipping = db.ShippingInfos.FirstOrDefault(s => s.OrderId == order.Id);
+            if (shipping != null)
+                shipping.Status = "Delivered";
+
             db.SaveChanges();
             tx.Commit();
             return (true, "");

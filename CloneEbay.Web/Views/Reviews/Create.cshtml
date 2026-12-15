@@ -1,0 +1,86 @@
+@model CloneEbay.Web.ViewModels.CreateReviewViewModel
+@{
+    ViewData["Title"] = "Write a product review";
+}
+
+<div class="ebay-container py-4">
+    <div class="mb-3">
+        <a asp-action="Index" class="text-decoration-none small">&larr; Back to My reviews</a>
+        <h1 class="h3 mt-1 mb-0">Write a product review</h1>
+    </div>
+
+    @if (Model.ReviewableItems.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-4">
+                <p class="mb-2">You don't have any delivered products eligible for a new review right now.</p>
+                <p class="text-muted small mb-3">Reviews are enabled once an order is marked <strong>Delivered</strong> and each product can be reviewed once per account.</p>
+                <a asp-controller="Orders" asp-action="Index" class="btn btn-primary btn-sm">View my orders</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-body p-4">
+                        <form asp-action="Create" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" asp-for="ReturnUrl" />
+
+                            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                            <div class="mb-3">
+                                <label asp-for="ProductId" class="form-label fw-semibold">Product</label>
+                                <select asp-for="ProductId" class="form-select">
+                                    @foreach (var item in Model.ReviewableItems)
+                                    {
+                                        <option value="@item.ProductId">@item.ProductTitle (Order #@item.OrderId)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="ProductId" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold d-block">Your rating</label>
+                                <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Star rating">
+                                    @for (var star = 1; star <= 5; star++)
+                                    {
+                                        var label = star switch
+                                        {
+                                            1 => "1 star - Poor",
+                                            2 => "2 stars - Fair",
+                                            3 => "3 stars - Good",
+                                            4 => "4 stars - Very good",
+                                            _ => "5 stars - Excellent"
+                                        };
+                                        <input type="radio" class="btn-check" name="Rating" id="rating-@star" value="@star" @(Model.Rating == star ? "checked" : null) />
+                                        <label class="btn btn-outline-dark" for="rating-@star">
+                                            <span class="text-warning">@(new string('★', star))</span>
+                                            <span class="small ms-1">@star</span>
+                                            <span class="visually-hidden">@label</span>
+                                        </label>
+                                    }
+                                </div>
+                                <span asp-validation-for="Rating" class="text-danger small"></span>
+                            </div>
+
+                            <div class="mb-4">
+                                <label asp-for="Comment" class="form-label fw-semibold">Review comment</label>
+                                <textarea asp-for="Comment" rows="5" maxlength="1000" class="form-control" placeholder="Share what you liked or disliked about this item (quality, shipping, value)..."></textarea>
+                                <div class="form-text">Up to 1,000 characters. Your review will appear publicly on the product page.</div>
+                                <span asp-validation-for="Comment" class="text-danger small"></span>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary px-4">Submit review</button>
+                                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

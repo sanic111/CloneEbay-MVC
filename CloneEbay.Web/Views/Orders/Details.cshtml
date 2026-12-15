@@ -20,6 +20,15 @@
                     <button type="submit" class="btn btn-outline-danger">Cancel order</button>
                 </form>
             }
+            @if (string.Equals(Model.Order.Status, "Paid", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Model.Order.Status, "Confirmed", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Model.Order.Status, "Shipped", StringComparison.OrdinalIgnoreCase))
+            {
+                <form asp-action="ConfirmDelivery" asp-route-id="@Model.Order.Id" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">Confirm delivery</button>
+                </form>
+            }
             @if (string.Equals(Model.Order.Status, "Delivered", StringComparison.OrdinalIgnoreCase) && Model.ReturnRequest == null)
             {
                 <a asp-controller="Returns" asp-action="Create" asp-route-orderId="@Model.Order.Id" class="btn btn-outline-secondary">Request return</a>
@@ -133,6 +142,14 @@
                                 <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" class="text-decoration-none fw-semibold">
                                     @item.ProductTitle
                                 </a>
+                                @if (string.Equals(Model.Order.Status, "Delivered", StringComparison.OrdinalIgnoreCase) && item.ProductId > 0)
+                                {
+                                    <div class="mt-1">
+                                        <a asp-controller="Reviews" asp-action="Create" asp-route-productId="@item.ProductId" class="btn btn-outline-primary btn-sm">
+                                            Write a review
+                                        </a>
+                                    </div>
+                                }
                             </td>
                             <td class="text-center">@item.Quantity</td>
                             <td class="text-end">$@item.UnitPrice.ToString("N2")</td>

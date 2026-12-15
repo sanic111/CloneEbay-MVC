@@ -16,6 +16,7 @@ public class OrderService : IOrderService
     private readonly IPaymentRepository? _paymentRepository;
     private readonly IShippingInfoRepository? _shippingInfoRepository;
     private readonly IReturnRequestRepository? _returnRequestRepository;
+    private readonly INotificationService? _notificationService;
 
     public OrderService(
         IOrderRepository orderRepository,
@@ -24,7 +25,8 @@ public class OrderService : IOrderService
         IAddressRepository? addressRepository = null,
         IPaymentRepository? paymentRepository = null,
         IShippingInfoRepository? shippingInfoRepository = null,
-        IReturnRequestRepository? returnRequestRepository = null)
+        IReturnRequestRepository? returnRequestRepository = null,
+        INotificationService? notificationService = null)
     {
         _orderRepository = orderRepository;
         _orderItemRepository = orderItemRepository;
@@ -33,6 +35,7 @@ public class OrderService : IOrderService
         _paymentRepository = paymentRepository;
         _shippingInfoRepository = shippingInfoRepository;
         _returnRequestRepository = returnRequestRepository;
+        _notificationService = notificationService;
     }
 
     public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId)
@@ -71,7 +74,21 @@ public class OrderService : IOrderService
             a.Country = a.Country!.Trim(); a.Phone = a.Phone!.Trim(); a.State = a.State?.Trim();
             a.Street2 = a.Street2?.Trim(); a.PostalCode = a.PostalCode?.Trim();
         }
-        return Result(_orderRepository.CreatePending(buyerId, request));
+        request.CouponCode = string.IsNullOrWhiteSpace(request.CouponCode) ? null : CouponRules.Normalize(request.CouponCode);
+        var created = Result(_orderRepository.CreatePending(buyerId, request));
+        if (created.Success && created.Data != null && buyerId.HasValue)
+        {
+            var net = Math.Max(0m, (created.Data.TotalPrice ?? 0m) - (created.Data.DiscountAmount ?? 0m));
+            var couponInfo = !string.IsNullOrWhiteSpace(created.Data.CouponCode) && (created.Data.DiscountAmount ?? 0m) > 0
+                ? $" (coupon {created.Data.CouponCode} saved ${created.Data.DiscountAmount:N2})"
+                : "";
+            _notificationService?.PushOnce(
+                buyerId.Value,
+                NotificationTypes.Order,
+                $"Order #{created.Data.Id} placed",
+                $"Your order #{created.Data.Id} totaling ${net:N2}{couponInfo} has been created and is awaiting payment.");
+        }
+        return created;
     }
 
     private static ServiceResult<Order> Result((Order? Order, string Error) result) => result.Order == null
@@ -105,8 +122,33 @@ public class OrderService : IOrderService
             return ServiceResult.Fail("Invalid order or user.");
 
         var (success, error) = _orderRepository.CancelPending(orderId, buyerId);
-        return success
-            ? ServiceResult.Ok($"Order #{orderId} has been cancelled and reserved stock restored.")
-            : ServiceResult.Fail(error);
+        if (success)
+        {
+            _notificationService?.PushOnce(
+                buyerId,
+                NotificationTypes.Order,
+                $"Order #{orderId} cancelled",
+                $"Order #{orderId} has been cancelled and reserved stock has been restored.");
+            return ServiceResult.Ok($"Order #{orderId} has been cancelled and reserved stock restored.");
+        }
+        return ServiceResult.Fail(error);
+    }
+
+    public ServiceResult ConfirmDelivery(int buyerId, int orderId)
+    {
+        if (buyerId <= 0 || orderId <= 0)
+            return ServiceResult.Fail("Invalid order or user.");
+
+        var (success, error) = _orderRepository.MarkDelivered(orderId, buyerId);
+        if (!success)
+            return ServiceResult.Fail(error);
+
+        _notificationService?.PushOnce(
+            buyerId,
+            NotificationTypes.Order,
+            $"Order #{orderId} delivered",
+            $"Order #{orderId} is now marked as Delivered. You can write a product review or request a return if needed.");
+
+        return ServiceResult.Ok($"Order #{orderId} marked as delivered. You can now review the purchased items.");
     }
 }

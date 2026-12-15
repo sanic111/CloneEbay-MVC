@@ -27,6 +27,8 @@ public sealed class AppConfig
         if (!string.IsNullOrWhiteSpace(env))
             builder.AddJsonFile($"appsettings.{env}.json", optional: true, reloadOnChange: false);
 
+        builder.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
+
         _config = builder.AddEnvironmentVariables().Build();
     }
 

@@ -1,8 +1,11 @@
+using BusinessObjects.DTOs;
 using BusinessObjects.Models;
 
 namespace Repositories;
 
 public interface ICouponRepository : IBaseRepository<Coupon>
 {
-    // TODO(Member 5): declare Coupon-specific queries here and implement them in CouponRepository.
+    Coupon? GetByCode(string code);
+    List<CouponSummaryDto> GetActiveSummaries(DateTime nowUtc);
+    string? GetProductTitle(int productId);
 }

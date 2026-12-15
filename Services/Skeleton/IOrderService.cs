@@ -13,4 +13,5 @@ public interface IOrderService
     Order? GetOrderDetail(int buyerId, int orderId);
     OrderDetailDto? GetOrderFullDetail(int buyerId, int orderId);
     ServiceResult CancelPendingOrder(int buyerId, int orderId);
+    ServiceResult ConfirmDelivery(int buyerId, int orderId);
 }

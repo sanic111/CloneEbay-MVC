@@ -17,5 +17,6 @@ public class PlaceOrderRequest
     public int? AddressId { get; set; }
     public string? GuestEmail { get; set; }
     public Address? GuestAddress { get; set; }
+    public string? CouponCode { get; set; }
     public List<CheckoutLineInput> Items { get; set; } = new();
 }

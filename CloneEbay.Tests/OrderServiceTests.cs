@@ -29,6 +29,7 @@ public class OrderServiceTests
         public Order? GetByIdForGuest(int orderId, Guid checkoutRequestId) => throw new NotImplementedException();
         public bool UpdateStatus(int orderId, string status) => throw new NotImplementedException();
         public (bool Success, string Error) CancelPending(int orderId, int buyerId) => throw new NotImplementedException();
+        public (bool Success, string Error) MarkDelivered(int orderId, int buyerId) => throw new NotImplementedException();
     }
     private static OrderService Build(RecordingOrderRepository repo) => new(repo, new OrderItemRepository(), new AddressService(new AddressRepository()));
     private static PlaceOrderRequest Input() => new()
