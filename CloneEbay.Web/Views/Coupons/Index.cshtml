@@ -1,0 +1,139 @@
+@model CloneEbay.Web.ViewModels.CouponIndexViewModel
+@{
+    ViewData["Title"] = "Coupons & Promo Codes";
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Coupons &amp; Promo Codes</h1>
+            <p class="text-muted small mb-0">Check coupon availability and apply codes directly at checkout.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary btn-sm">Shop products</a>
+            <a asp-controller="Cart" asp-action="Index" class="btn btn-primary btn-sm">Go to cart</a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-semibold">Check a coupon code</div>
+        <div class="card-body">
+            <form asp-action="Check" method="post" class="row g-2 align-items-center">
+                @Html.AntiForgeryToken()
+                <div class="col-sm-8 col-md-6">
+                    <input type="text"
+                           name="code"
+                           value="@Model.CodeInput"
+                           class="form-control text-uppercase"
+                           placeholder="Enter coupon code (e.g. WELCOME10)"
+                           maxlength="50"
+                           required />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">Validate code</button>
+                </div>
+            </form>
+
+            @if (Model.ValidationSuccess.HasValue)
+            {
+                <div class="alert @(Model.ValidationSuccess.Value ? "alert-success" : "alert-danger") mt-3 mb-0" role="status">
+                    <div class="fw-semibold">@Model.ValidationMessage</div>
+                    @if (Model.ValidationSuccess.Value && Model.ValidatedCoupon != null)
+                    {
+                        var c = Model.ValidatedCoupon;
+                        <div class="small mt-1">
+                            Discount: <strong>@((c.DiscountPercent ?? 0m).ToString("0.##"))% OFF</strong>
+                            @if (c.EndDate.HasValue)
+                            {
+                                <span>&middot; Valid until @c.EndDate.Value.ToString("dd/MM/yyyy")</span>
+                            }
+                            @if (c.MaxUsage.HasValue)
+                            {
+                                <span>&middot; Remaining uses: @Math.Max(0, c.MaxUsage.Value - c.UsedCount) / @c.MaxUsage.Value</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <h2 class="h5 mb-3">Available promo codes (@Model.ActiveCoupons.Count)</h2>
+    @if (Model.ActiveCoupons.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5 text-muted">
+                No active coupons are available right now. Check back later for new promotions!
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+            @foreach (var coupon in Model.ActiveCoupons)
+            {
+                <div class="col">
+                    <div class="card h-100 shadow-sm border-primary border-opacity-25">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <span class="badge bg-primary fs-6">@coupon.DiscountPercent.ToString("0.##")% OFF</span>
+                                @if (coupon.RemainingUses.HasValue)
+                                {
+                                    <span class="badge bg-light text-dark border">@coupon.RemainingUses left</span>
+                                }
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between bg-light border rounded px-3 py-2 my-2">
+                                <code class="fs-5 fw-bold text-dark">@coupon.Code</code>
+                                <button type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        data-copy-coupon="@coupon.Code">
+                                    Copy
+                                </button>
+                            </div>
+
+                            <p class="small text-muted mb-2">
+                                @if (coupon.ProductId.HasValue)
+                                {
+                                    <span>
+                                        Applies to:
+                                        <a asp-controller="Products" asp-action="Details" asp-route-id="@coupon.ProductId" class="text-decoration-none">
+                                            @(coupon.ProductTitle ?? $"Product #{coupon.ProductId}")
+                                        </a>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>Applies to all eligible items in your order.</span>
+                                }
+                            </p>
+
+                            <div class="mt-auto pt-2 border-top small text-muted d-flex justify-content-between">
+                                <span>@(coupon.EndDate.HasValue ? $"Expires {coupon.EndDate.Value:dd/MM/yyyy}" : "No expiry")</span>
+                                <span>Used: @coupon.UsedCount@(coupon.MaxUsage.HasValue ? $" / {coupon.MaxUsage.Value}" : "")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-copy-coupon]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const code = btn.dataset.copyCoupon;
+                try {
+                    await navigator.clipboard.writeText(code);
+                    const original = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => { btn.textContent = original; }, 1500);
+                } catch (_) {
+                    window.prompt('Copy coupon code:', code);
+                }
+            });
+        });
+    </script>
+}

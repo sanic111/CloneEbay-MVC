@@ -148,6 +148,32 @@ public sealed class OrderDAO : BaseDAO<Order>
                     PurchaseType = request.PurchaseType
                 });
             }
+            decimal discountAmount = 0m;
+            string? appliedCouponCode = null;
+            if (!string.IsNullOrWhiteSpace(request.CouponCode))
+            {
+                var normalizedCode = CouponRules.Normalize(request.CouponCode);
+                var coupon = db.Coupons
+                    .FromSqlInterpolated($"SELECT * FROM dbo.[Coupon] WITH (UPDLOCK, HOLDLOCK) WHERE UPPER([code]) = {normalizedCode}")
+                    .AsTracking()
+                    .ToList()
+                    .SingleOrDefault();
+
+                var (validCoupon, couponError) = CouponRules.ValidateCoupon(coupon, DateTime.UtcNow);
+                if (!validCoupon || coupon == null)
+                    return (null, couponError);
+
+                var calc = CouponRules.CalculateDiscount(
+                    coupon,
+                    orderItems.Select(i => (i.ProductId ?? 0, (i.UnitPrice ?? 0m) * (i.Quantity ?? 0))));
+                if (!calc.Success)
+                    return (null, calc.Error);
+
+                discountAmount = calc.DiscountAmount;
+                appliedCouponCode = coupon.Code;
+                coupon.UsedCount += 1;
+            }
+
             // A snapshot has no UserId: it cannot appear in or be edited via any buyer's address book.
             var snapshot = new Address
             {
@@ -170,7 +196,8 @@ public sealed class OrderDAO : BaseDAO<Order>
                 OrderDate = DateTime.UtcNow,
                 TotalPrice = total,
                 Status = "Pending",
-                DiscountAmount = 0m,
+                DiscountAmount = discountAmount,
+                CouponCode = appliedCouponCode,
                 GuestEmail = buyerId.HasValue ? null : request.GuestEmail,
                 CheckoutRequestId = request.RequestId
             };
@@ -207,6 +234,121 @@ public sealed class OrderDAO : BaseDAO<Order>
             db.SaveChanges();
             tx.Commit();
             return (order, "");
+        });
+    }
+
+    public List<Order> GetByBuyer(int buyerId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .Where(o => o.BuyerId == buyerId)
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+            .ToList();
+    }
+
+    public Order? GetByIdForBuyer(int orderId, int buyerId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+    }
+
+    public bool UpdateStatus(int orderId, string status)
+    {
+        using var db = NewContext();
+        var order = db.Orders.FirstOrDefault(o => o.Id == orderId);
+        if (order == null) return false;
+        order.Status = status;
+        return db.SaveChanges() > 0;
+    }
+
+    public Order? GetByIdForGuest(int orderId, Guid checkoutRequestId)
+    {
+        using var db = NewContext();
+        return db.Orders.AsNoTracking()
+            .FirstOrDefault(o => o.Id == orderId && o.BuyerId == null && o.CheckoutRequestId == checkoutRequestId);
+    }
+
+    /// <summary>Atomically cancels a Pending order owned by the buyer and restores reserved inventory once.</summary>
+    public (bool Success, string Error) CancelPending(int orderId, int buyerId)
+    {
+        using var context = NewContext();
+        return context.Database.CreateExecutionStrategy().Execute<(bool Success, string Error)>(() =>
+        {
+            using var db = NewContext();
+            using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+
+            var order = db.Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+            if (order == null)
+                return (false, "Order not found.");
+
+            if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                return (false, $"Order #{order.Id} cannot be cancelled in status '{order.Status}'.");
+
+            var items = db.OrderItems.Where(i => i.OrderId == order.Id).ToList();
+            foreach (var item in items)
+            {
+                if (!item.ProductId.HasValue || (item.Quantity ?? 0) <= 0) continue;
+                var inv = db.Inventories
+                    .Where(i => i.ProductId == item.ProductId.Value)
+                    .OrderBy(i => i.Id)
+                    .FirstOrDefault();
+                if (inv != null)
+                {
+                    inv.Quantity = (inv.Quantity ?? 0) + item.Quantity!.Value;
+                    inv.LastUpdated = DateTime.UtcNow;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(order.CouponCode))
+            {
+                var normalizedCode = CouponRules.Normalize(order.CouponCode);
+                var coupon = db.Coupons
+                    .FromSqlInterpolated($"SELECT * FROM dbo.[Coupon] WITH (UPDLOCK, HOLDLOCK) WHERE UPPER([code]) = {normalizedCode}")
+                    .AsTracking()
+                    .ToList()
+                    .SingleOrDefault();
+                if (coupon != null && coupon.UsedCount > 0)
+                    coupon.UsedCount -= 1;
+            }
+
+            order.Status = "Cancelled";
+            db.SaveChanges();
+            tx.Commit();
+            return (true, "");
+        });
+    }
+
+    /// <summary>Buyer confirms receipt of a Paid/Confirmed/Shipped order, marking it Delivered.</summary>
+    public (bool Success, string Error) MarkDelivered(int orderId, int buyerId)
+    {
+        using var context = NewContext();
+        return context.Database.CreateExecutionStrategy().Execute<(bool Success, string Error)>(() =>
+        {
+            using var db = NewContext();
+            using var tx = db.Database.BeginTransaction(IsolationLevel.Serializable);
+
+            var order = db.Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+            if (order == null)
+                return (false, "Order not found.");
+
+            var status = order.Status ?? "";
+            if (!string.Equals(status, "Paid", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(status, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(status, "Shipped", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"Order #{order.Id} cannot be marked as delivered in status '{order.Status}'.");
+            }
+
+            order.Status = "Delivered";
+            var shipping = db.ShippingInfos.FirstOrDefault(s => s.OrderId == order.Id);
+            if (shipping != null)
+                shipping.Status = "Delivered";
+
+            db.SaveChanges();
+            tx.Commit();
+            return (true, "");
         });
     }
 }

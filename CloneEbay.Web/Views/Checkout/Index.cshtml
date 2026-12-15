@@ -48,33 +48,46 @@
                 </section>
                 <section class="checkout-section checkout-payment" aria-labelledby="paymentHeading">
                     <h2 class="checkout-heading" id="paymentHeading">Payment</h2>
-                    <fieldset disabled class="checkout-payment-options" aria-label="Payment options not available yet">
-                        <button type="button" class="checkout-payment-option">PayPal</button>
-                        <button type="button" class="checkout-payment-option">Debit or credit card<br /><small>VISA &nbsp; Mastercard &nbsp; American Express</small></button>
-                        <button type="button" class="checkout-payment-option">PayPal Credit</button>
-                    </fieldset>
+                    <div class="checkout-payment-options" role="radiogroup" aria-label="Payment method">
+                        <label class="checkout-payment-option d-flex align-items-center gap-2 text-start">
+                            <input type="radio" name="paymentMethod" value="PayPal" checked data-payment-method />
+                            <span>
+                                <strong>PayPal</strong><br />
+                                <small class="text-muted">Simulated instant payment (&le; 2 s)</small>
+                            </span>
+                        </label>
+                        <label class="checkout-payment-option d-flex align-items-center gap-2 text-start">
+                            <input type="radio" name="paymentMethod" value="COD" data-payment-method />
+                            <span>
+                                <strong>Cash on Delivery (COD)</strong><br />
+                                <small class="text-muted">Pay in cash when your order is delivered</small>
+                            </span>
+                        </label>
+                    </div>
                 </section>
             }
         </div>
         <aside class="buyer-summary checkout-summary">
             <h2 class="checkout-heading">Order Summary</h2>
             <div class="buyer-total"><span>Item (<span data-checkout-item-count>0</span>)</span><strong data-cart-subtotal>$0.00</strong></div>
-            <details class="checkout-coupon">
+            <div class="buyer-total text-success d-none" data-coupon-discount-row>
+                <span>Coupon (<span data-coupon-applied-code></span>)</span>
+                <strong data-coupon-discount-amount>-$0.00</strong>
+            </div>
+            <details class="checkout-coupon" open>
                 <summary>Add a coupon code</summary>
-                <div class="checkout-coupon-entry"><input class="form-control" placeholder="Enter coupon code" aria-label="Coupon code" /><button type="button" class="buyer-outline" disabled>Apply</button></div>
-                <small class="text-muted">Coupon application is not available yet.</small>
+                <div class="checkout-coupon-entry">
+                    <input class="form-control text-uppercase" placeholder="Enter coupon code" aria-label="Coupon code" maxlength="50" data-coupon-input />
+                    <button type="button" class="buyer-outline" data-coupon-apply>Apply</button>
+                    <button type="button" class="buyer-text-button d-none" data-coupon-remove>Remove</button>
+                </div>
+                <small class="d-block mt-1 text-muted" role="status" data-coupon-status>Try <strong>WELCOME10</strong> or <strong>SUMMER20</strong> — or view all <a asp-controller="Coupons" asp-action="Index">Coupons</a>.</small>
             </details>
             <hr />
-            <div class="buyer-total checkout-estimate"><strong>Estimated total</strong><strong data-cart-subtotal>$0.00</strong></div>
-            <button type="button" class="buyer-primary checkout-confirm" disabled>Confirm and pay</button>
-            <p class="text-muted small mb-0 mt-3">Shipping, discounts and payment are not calculated in this phase.</p>
-            @if (!Model.ShowChoice && Model.EnableTestOrder)
-            {
-                <hr />
-                <p class="small text-muted">Development test only: create an unpaid order and reserve stock. No payment is collected.</p>
-                <button type="button" class="buyer-outline" data-place-order disabled>Place order (test)</button>
-                <div class="mt-3" role="status" data-order-result></div>
-            }
+            <div class="buyer-total checkout-estimate"><strong>Estimated total</strong><strong data-checkout-total data-cart-subtotal>$0.00</strong></div>
+            <button type="button" class="buyer-primary checkout-confirm" data-place-order disabled>Confirm and pay</button>
+            <div class="mt-3" role="status" data-order-result></div>
+            <p class="text-muted small mb-0 mt-3">Choose PayPal (simulated) or COD above, then click Confirm and pay.</p>
         </aside>
     </div>
 </section>

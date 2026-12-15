@@ -1,9 +1,9 @@
 using BusinessObjects.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace DataAccessLayer;
 
-/// <summary>Singleton DAO for ShippingInfo. Owner: Member 4.
-/// Generic CRUD comes from BaseDAO&lt;T&gt;; add the specific queries (search, filter, ...) below.</summary>
+/// <summary>Singleton DAO for ShippingInfo. Owner: Member 4.</summary>
 public sealed class ShippingInfoDAO : BaseDAO<ShippingInfo>
 {
     private static readonly Lazy<ShippingInfoDAO> _instance = new(() => new ShippingInfoDAO());
@@ -12,5 +12,12 @@ public sealed class ShippingInfoDAO : BaseDAO<ShippingInfo>
 
     public static ShippingInfoDAO Instance => _instance.Value;
 
-    // TODO(Member 4): add ShippingInfo-specific queries here.
+    public ShippingInfo? GetByOrderId(int orderId)
+    {
+        using var db = NewContext();
+        return db.ShippingInfos.AsNoTracking()
+            .Where(s => s.OrderId == orderId)
+            .OrderByDescending(s => s.Id)
+            .FirstOrDefault();
+    }
 }

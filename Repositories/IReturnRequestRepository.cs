@@ -4,5 +4,7 @@ namespace Repositories;
 
 public interface IReturnRequestRepository : IBaseRepository<ReturnRequest>
 {
-    // TODO(Member 4): declare ReturnRequest-specific queries here and implement them in ReturnRequestRepository.
+    List<ReturnRequest> GetByUser(int userId);
+    ReturnRequest? GetByOrderId(int orderId, int userId);
+    bool ExistsForOrder(int orderId, int userId);
 }

@@ -11,4 +11,7 @@ public interface IOrderService
     ServiceResult<Order> PlaceOrder(int? buyerId, PlaceOrderRequest request);
     List<Order> GetOrderHistory(int buyerId);
     Order? GetOrderDetail(int buyerId, int orderId);
+    OrderDetailDto? GetOrderFullDetail(int buyerId, int orderId);
+    ServiceResult CancelPendingOrder(int buyerId, int orderId);
+    ServiceResult ConfirmDelivery(int buyerId, int orderId);
 }

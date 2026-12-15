@@ -1,0 +1,75 @@
+@model CloneEbay.Web.ViewModels.ReturnIndexViewModel
+@{
+    ViewData["Title"] = "Return requests";
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Return requests</h1>
+        <div class="d-flex gap-2">
+            <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary btn-sm">My orders</a>
+            @if (Model.EligibleOrders.Count > 0)
+            {
+                <a asp-action="Create" class="btn btn-primary btn-sm">New return request</a>
+            }
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    @if (Model.ReturnRequests.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5">
+                <p class="text-muted mb-2">You have not submitted any return requests.</p>
+                @if (Model.EligibleOrders.Count > 0)
+                {
+                    <a asp-action="Create" class="btn btn-primary">Request a return</a>
+                }
+                else
+                {
+                    <p class="small text-muted mb-0">Return requests are available once an order is marked <strong>Delivered</strong>.</p>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded border bg-white">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Request #</th>
+                        <th>Order</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Submitted</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var req in Model.ReturnRequests)
+                    {
+                        <tr>
+                            <td class="fw-semibold">#@req.Id</td>
+                            <td>
+                                <a asp-controller="Orders" asp-action="Details" asp-route-id="@req.OrderId" class="text-decoration-none">
+                                    Order #@req.OrderId
+                                </a>
+                            </td>
+                            <td>@req.Reason</td>
+                            <td><span class="badge bg-warning text-dark">@(req.Status ?? "Pending")</span></td>
+                            <td>@(req.CreatedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

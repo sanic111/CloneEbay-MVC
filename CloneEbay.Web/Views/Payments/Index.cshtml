@@ -1,0 +1,121 @@
+@model CloneEbay.Web.ViewModels.PaymentPageViewModel
+@{
+    ViewData["Title"] = "Payment";
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Payment</h1>
+        <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary btn-sm">My orders</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Pay for an order</div>
+                <div class="card-body">
+                    @if (Model.SelectedOrder == null)
+                    {
+                        <p class="text-muted mb-0">You have no pending orders waiting for payment.</p>
+                    }
+                    else
+                    {
+                        var netTotal = Math.Max(0m, (Model.SelectedOrder.TotalPrice ?? 0m) - (Model.SelectedOrder.DiscountAmount ?? 0m));
+                        <div class="mb-3 p-3 bg-light rounded border">
+                            <div><strong>Order:</strong> #@Model.SelectedOrder.Id</div>
+                            <div><strong>Status:</strong> @Model.SelectedOrder.Status</div>
+                            <div class="fs-5 fw-bold mt-1">Amount due: $@netTotal.ToString("N2")</div>
+                        </div>
+
+                        <form asp-action="Pay" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="orderId" value="@Model.SelectedOrder.Id" />
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Select payment method</label>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="method" id="methodPayPal" value="PayPal" checked />
+                                    <label class="form-check-label" for="methodPayPal">
+                                        <strong>PayPal</strong> (Simulated instant payment)
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="method" id="methodCod" value="COD" />
+                                    <label class="form-check-label" for="methodCod">
+                                        <strong>Cash on Delivery (COD)</strong> (Pay when order is delivered)
+                                    </label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 py-2">Confirm &amp; Pay</button>
+                        </form>
+                    }
+                </div>
+            </div>
+
+            @if (Model.PendingOrders.Count > 1)
+            {
+                <div class="card shadow-sm mt-3">
+                    <div class="card-header fw-semibold">Other pending orders</div>
+                    <div class="list-group list-group-flush">
+                        @foreach (var o in Model.PendingOrders)
+                        {
+                            <a asp-action="Index" asp-route-orderId="@o.Id"
+                               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center @(Model.SelectedOrder?.Id == o.Id ? "active" : "")">
+                                <span>Order #@o.Id (@(o.OrderDate?.ToString("yyyy-MM-dd") ?? "-"))</span>
+                                <span class="fw-semibold">$@((o.TotalPrice ?? 0m).ToString("N2"))</span>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Recent payment transactions</div>
+                @if (Model.PaymentHistory.Count == 0)
+                {
+                    <div class="card-body text-muted">No payment records yet.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                    <th>Transaction ID</th>
+                                    <th class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in Model.PaymentHistory)
+                                {
+                                    <tr>
+                                        <td><a asp-controller="Orders" asp-action="Details" asp-route-id="@p.OrderId">#@p.OrderId</a></td>
+                                        <td>@p.Method</td>
+                                        <td><span class="badge @(p.Status == "Paid" ? "bg-success" : p.Status == "Failed" ? "bg-danger" : "bg-warning text-dark")">@p.Status</span></td>
+                                        <td><code class="small">@(p.TransactionId ?? "-")</code></td>
+                                        <td class="text-end">$@((p.Amount ?? 0m).ToString("N2"))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

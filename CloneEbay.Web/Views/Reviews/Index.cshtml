@@ -1,0 +1,127 @@
+@model CloneEbay.Web.ViewModels.ReviewIndexViewModel
+@{
+    ViewData["Title"] = "My reviews";
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 mb-1">My reviews</h1>
+            <p class="text-muted small mb-0">Rate and review products from your delivered orders.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-secondary btn-sm">My orders</a>
+            @if (Model.ReviewableItems.Count > 0)
+            {
+                <a asp-action="Create" class="btn btn-primary btn-sm">Write a review</a>
+            }
+        </div>
+    </div>
+
+    <section class="mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center fw-semibold">
+                <span>Items waiting for your review</span>
+                <span class="badge bg-primary rounded-pill">@Model.ReviewableItems.Count</span>
+            </div>
+            @if (Model.ReviewableItems.Count == 0)
+            {
+                <div class="card-body text-muted">
+                    No delivered items are waiting for a review right now. Once an order is marked <strong>Delivered</strong>, its products will appear here so you can leave feedback.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.ReviewableItems)
+                    {
+                        <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-3 py-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="@(item.ProductImage ?? "/images/no-image.svg")"
+                                     alt="@item.ProductTitle"
+                                     width="60" height="60"
+                                     class="rounded border object-fit-cover"
+                                     onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                                <div>
+                                    <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" class="fw-semibold text-decoration-none">
+                                        @item.ProductTitle
+                                    </a>
+                                    <div class="small text-muted">
+                                        Order <a asp-controller="Orders" asp-action="Details" asp-route-id="@item.OrderId" class="text-decoration-none">#@item.OrderId</a>
+                                        &middot; @UiHelpers.Money(item.UnitPrice)
+                                        @if (item.OrderDate.HasValue)
+                                        {
+                                            <span>&middot; @item.OrderDate.Value.ToString("dd/MM/yyyy")</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <a asp-action="Create" asp-route-productId="@item.ProductId" class="btn btn-primary btn-sm">
+                                Write a review
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section>
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center fw-semibold">
+                <span>Your published reviews</span>
+                <span class="badge bg-secondary rounded-pill">@Model.Reviews.Count</span>
+            </div>
+            @if (Model.Reviews.Count == 0)
+            {
+                <div class="card-body text-center py-5 text-muted">
+                    You haven't written any product reviews yet.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var review in Model.Reviews)
+                    {
+                        <div class="list-group-item py-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div class="d-flex align-items-start gap-3">
+                                    <img src="@(review.ProductImage ?? "/images/no-image.svg")"
+                                         alt="@review.ProductTitle"
+                                         width="56" height="56"
+                                         class="rounded border object-fit-cover"
+                                         onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                                    <div>
+                                        <a asp-controller="Products" asp-action="Details" asp-route-id="@review.ProductId" asp-fragment="reviews" class="fw-semibold text-decoration-none">
+                                            @review.ProductTitle
+                                        </a>
+                                        <div class="my-1">
+                                            <span class="text-warning fs-6" aria-label="@review.Rating out of 5 stars">@UiHelpers.Stars(review.Rating)</span>
+                                            <span class="small text-muted ms-1">@review.Rating / 5</span>
+                                            @if (review.CreatedAt.HasValue)
+                                            {
+                                                <span class="small text-muted ms-2">&middot; @review.CreatedAt.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                        {
+                                            <p class="mb-0 description">@review.Comment</p>
+                                        }
+                                        else
+                                        {
+                                            <p class="mb-0 text-muted fst-italic small">No written comment.</p>
+                                        }
+                                    </div>
+                                </div>
+                                <form asp-action="Delete" asp-route-id="@review.Id" method="post" onsubmit="return confirm('Delete this review?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</div>

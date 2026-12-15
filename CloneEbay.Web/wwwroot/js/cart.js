@@ -52,8 +52,115 @@
     const ready = merge().catch(err => { showError(err, document); return false; });
     let busy = false;
     let reviewedLines = [], placing = false, completed = false;
+    let appliedCoupon = null;
     const placeButton = page?.querySelector('[data-place-order]');
     const guestForm = page?.querySelector('[data-guest-address-form]');
+    const couponInput = page?.querySelector('[data-coupon-input]');
+    const couponApplyBtn = page?.querySelector('[data-coupon-apply]');
+    const couponRemoveBtn = page?.querySelector('[data-coupon-remove]');
+    const couponStatusEl = page?.querySelector('[data-coupon-status]');
+    const couponDiscountRow = page?.querySelector('[data-coupon-discount-row]');
+    const couponAppliedCodeEl = page?.querySelector('[data-coupon-applied-code]');
+    const couponDiscountAmountEl = page?.querySelector('[data-coupon-discount-amount]');
+    const checkoutTotalEl = page?.querySelector('[data-checkout-total]');
+
+    function updateSummaryTotals(subtotal) {
+        const isEditable = page?.dataset.cartPage === 'cart';
+        const prefix = isEditable ? '' : 'US ';
+        page?.querySelectorAll('[data-cart-subtotal]').forEach(el => {
+            if (el === checkoutTotalEl) return;
+            el.textContent = prefix + money(subtotal);
+        });
+        const discount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+        const net = Math.max(0, subtotal - discount);
+        if (couponDiscountRow && couponAppliedCodeEl && couponDiscountAmountEl) {
+            if (appliedCoupon && discount > 0) {
+                couponAppliedCodeEl.textContent = appliedCoupon.code;
+                couponDiscountAmountEl.textContent = '-' + prefix + money(discount);
+                couponDiscountRow.classList.remove('d-none');
+            } else {
+                couponDiscountRow.classList.add('d-none');
+            }
+        }
+        if (checkoutTotalEl) checkoutTotalEl.textContent = prefix + money(net);
+    }
+
+    function setCouponStatus(message, kind = 'muted') {
+        if (!couponStatusEl) return;
+        couponStatusEl.textContent = message;
+        couponStatusEl.className = 'd-block mt-1 ' + (kind === 'success' ? 'text-success fw-semibold' : kind === 'danger' ? 'text-danger' : 'text-muted');
+    }
+
+    function clearAppliedCoupon(message) {
+        appliedCoupon = null;
+        if (couponRemoveBtn) couponRemoveBtn.classList.add('d-none');
+        if (couponInput) couponInput.readOnly = false;
+        if (message) setCouponStatus(message, 'muted');
+        const subtotal = reviewedLines.reduce((sum, line) => sum + (line.available ? line.lineTotal : 0), 0);
+        updateSummaryTotals(subtotal);
+    }
+
+    async function applyCouponCode() {
+        if (!page || !couponInput || completed || placing) return;
+        const code = couponInput.value.trim();
+        if (!code) {
+            setCouponStatus('Please enter a coupon code.', 'danger');
+            return;
+        }
+        if (!reviewedLines.length) {
+            setCouponStatus('Wait for checkout items to load before applying a coupon.', 'danger');
+            return;
+        }
+        couponApplyBtn.disabled = true;
+        try {
+            const direct = Boolean(page.dataset.productId);
+            const body = {
+                code,
+                direct,
+                productId: page.dataset.productId ? Number(page.dataset.productId) : null,
+                quantity: page.dataset.quantity ? Number(page.dataset.quantity) : 1,
+                purchaseType: page.dataset.purchaseType || 'FixedPrice',
+                offerId: page.dataset.offerId ? Number(page.dataset.offerId) : null,
+                items: reviewedLines.map(x => ({ productId: x.productId, quantity: x.quantity, unitPrice: x.unitPrice }))
+            };
+            const res = await fetch('/Coupons/ValidateCheckout', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify(body)
+            });
+            if (!res.ok || res.redirected) throw new Error('Could not validate coupon code.');
+            const result = await res.json();
+            if (!result.success) {
+                appliedCoupon = null;
+                if (couponRemoveBtn) couponRemoveBtn.classList.add('d-none');
+                setCouponStatus(result.message || 'Invalid coupon code.', 'danger');
+                const subtotal = reviewedLines.reduce((sum, line) => sum + (line.available ? line.lineTotal : 0), 0);
+                updateSummaryTotals(subtotal);
+                return;
+            }
+            appliedCoupon = {
+                code: result.code,
+                discountPercent: result.discountPercent,
+                discountAmount: result.discountAmount
+            };
+            couponInput.value = result.code;
+            couponInput.readOnly = true;
+            if (couponRemoveBtn) couponRemoveBtn.classList.remove('d-none');
+            setCouponStatus(result.message, 'success');
+            updateSummaryTotals(result.subtotal);
+        } catch (err) {
+            setCouponStatus(err.message || 'Could not validate coupon code.', 'danger');
+        } finally {
+            couponApplyBtn.disabled = completed || placing;
+        }
+    }
+
+    couponApplyBtn?.addEventListener('click', applyCouponCode);
+    couponInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyCouponCode(); } });
+    couponRemoveBtn?.addEventListener('click', () => {
+        if (couponInput) couponInput.value = '';
+        clearAppliedCoupon('Coupon removed.');
+    });
     function canGuest(lines) { return lines.length > 0 && lines.every(x => x.available && x.unitPrice > 0 && x.unitPrice < 5000); }
     function updatePlaceButton() {
         if (!placeButton) return;
@@ -72,6 +179,7 @@
         const items = reviewedLines.map(x => ({ productId: x.productId, quantity: x.quantity, unitPrice: x.unitPrice }));
         const payload = { requestId: page.dataset.requestId, direct, items, purchaseType: page.dataset.purchaseType || "FixedPrice" };
         if (page.dataset.offerId) payload.offerId = Number(page.dataset.offerId);
+        if (appliedCoupon?.code) payload.couponCode = appliedCoupon.code;
         if (signedIn) payload.addressId = Number(document.querySelector('#SelectedAddressId').value);
         else {
             const data = new FormData(guestForm);
@@ -83,25 +191,36 @@
             };
         }
         try {
-            const res = await fetch('/Checkout/PlaceOrder', {
+            const paymentMethod = page.querySelector('[data-payment-method]:checked')?.value || 'PayPal';
+            const res = await fetch('/Checkout/ConfirmAndPay', {
                 method: 'POST', credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(payload)
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({ order: payload, paymentMethod })
             });
-            if (!res.ok || res.redirected) throw new Error('Order request failed. Retry the same button before refreshing.');
+            if (!res.ok || res.redirected) throw new Error('Payment request failed. Retry the same button before refreshing.');
             const result = await res.json();
             if (!result.success) throw new Error(result.message);
             completed = true;
             resultBox.className = 'mt-3 alert alert-success';
-            resultBox.textContent = 'Order #' + result.orderId + ' created. Total: ' + money(result.total) + '. Status: ' + result.status + ' (unpaid).';
+            resultBox.replaceChildren();
+            resultBox.append(
+                element('div', 'fw-semibold', 'Order #' + result.orderId + ' — ' + result.orderStatus + ' (' + result.paymentMethod + ': ' + result.paymentStatus + ')'),
+                element('div', 'small mt-1', 'Total: ' + money(result.total) + ' · Transaction ID: ' + (result.transactionId || '-'))
+            );
+            if (result.detailUrl) {
+                const detailLink = link('View order details →', result.detailUrl);
+                detailLink.className = 'btn btn-sm btn-primary mt-2';
+                resultBox.append(detailLink);
+            }
             if (!signedIn && !direct) {
                 // Remove only purchased quantities; keep items added in another tab during checkout.
                 try {
                     const ordered = new Map(items.map(x => [x.productId, x.quantity]));
                     save(read().map(x => ({ ...x, quantity: x.quantity - (ordered.get(x.productId) || 0) })).filter(x => x.quantity > 0));
-                } catch (_) { resultBox.textContent += ' Your order is saved, but the local cart could not be updated.'; }
+                } catch (_) { resultBox.append(element('div', 'small mt-1', 'Your order is saved, but the local cart could not be updated.')); }
             }
-            try { await count(); } catch (_) { resultBox.textContent += ' Refresh to update your cart count.'; }
-            page.querySelectorAll('[data-address-manager] button, [data-guest-address-change], [data-guest-address-form] button').forEach(b => b.disabled = true);
+            try { await count(); } catch (_) { resultBox.append(element('div', 'small mt-1', 'Refresh to update your cart count.')); }
+            page.querySelectorAll('[data-address-manager] button, [data-guest-address-change], [data-guest-address-form] button, [data-payment-method], [data-coupon-input], [data-coupon-apply], [data-coupon-remove]').forEach(b => b.disabled = true);
         } catch (err) { showError(err, page); }
         finally { placing = false; updatePlaceButton(); }
     });
@@ -265,7 +384,7 @@
             target.append(panel);
         }
         const total = lines.reduce((sum, line) => sum + (line.available ? line.lineTotal : 0), 0);
-        page.querySelectorAll('[data-cart-subtotal]').forEach(el => el.textContent = (editable ? '' : 'US ') + money(total));
+        updateSummaryTotals(total);
         const checkoutCount = page.querySelector('[data-checkout-item-count]'); if (checkoutCount) checkoutCount.textContent = lines.reduce((sum, line) => sum + line.quantity, 0);
         const titleCount = page.querySelector('[data-cart-title-count]'); if (titleCount) titleCount.textContent = '(' + lines.reduce((sum, line) => sum + line.quantity, 0) + ')';
         const enabled = lines.length > 0 && lines.every(x => x.available);

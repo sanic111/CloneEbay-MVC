@@ -7,4 +7,6 @@ namespace Services;
 public interface ICouponService
 {
     ServiceResult<Coupon> Validate(string code, int? productId);
+    List<CouponSummaryDto> GetActiveCoupons();
+    ServiceResult<CouponCheckoutPreviewDto> PreviewForLines(string code, IEnumerable<CartLine> lines);
 }
