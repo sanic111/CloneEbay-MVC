@@ -1999,8 +1999,8 @@ a {
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 56px;
-    padding: 0 0 0 18px;
+    height: 44px;
+    padding: 0 8px 0 18px;
     border: 2px solid var(--ebay-text);
     border-radius: 28px;
     background: #fff;
@@ -2053,7 +2053,7 @@ a {
     }
 
 .ebay-search-btn {
-    height: 56px;
+    height: 44px;
     padding: 0 44px;
     border: 0;
     border-radius: 28px;

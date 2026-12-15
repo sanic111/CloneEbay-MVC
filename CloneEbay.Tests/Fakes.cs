@@ -73,6 +73,15 @@ public class FakeEmailService : IEmailService
 
 public class FakeProductRepository : IProductRepository
 {
+    public List<ProductListItem> GetExplore(int productId, int? categoryId, int take)
+    {
+        return new List<ProductListItem>();
+    }
+
+    public List<StoreItem> SearchStores(string? text, int take)
+    {
+        return new List<StoreItem>();
+    }
     public ProductListQuery? LastQuery { get; private set; }
 
     public PagedResult<ProductListItem> Search(ProductListQuery query)
