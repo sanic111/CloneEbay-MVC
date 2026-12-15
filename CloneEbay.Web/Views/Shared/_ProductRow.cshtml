@@ -1,0 +1,29 @@
+@model ProductListItem
+@{
+    var price = Model.IsAuction ? (Model.CurrentBid ?? Model.Price) : Model.Price;
+    var ended = Model.IsAuction && (Model.AuctionClosed || Model.Stock <= 0 || !Model.AuctionEndTime.HasValue || Model.AuctionEndTime.Value <= DateTime.UtcNow);
+    var sub = new List<string>();
+    if (!string.IsNullOrWhiteSpace(Model.ItemCondition)) sub.Add(Model.ItemCondition!);
+    if (!string.IsNullOrWhiteSpace(Model.Brand)) sub.Add(Model.Brand!);
+}
+<article class="prow">
+    <a class="prow-img" asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">
+        <img src="@Model.ImageUrl" loading="lazy" alt="@Model.Title" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+    </a>
+    <div class="prow-body">
+        <h2 class="prow-title"><a asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">@Model.Title</a></h2>
+        @if (sub.Count > 0) { <div class="prow-sub">@string.Join(" \u00b7 ", sub)</div> }
+        <div class="prow-price">US @UiHelpers.Money(price)
+            @if (Model.OnSale && !Model.IsAuction) { <s class="prow-was">US @UiHelpers.Money(Model.ListPrice!.Value)</s> <span class="prow-off">@Model.PercentOff% off</span> }
+        </div>
+        @if (Model.IsAuction)
+        {
+            <div class="prow-line">@Model.BidCount bid(s) @if (ended) { <text> &middot; Auction unavailable or ended</text> } else if (Model.BuyItNowPrice.HasValue && Model.BidCount == 0) { <text> &middot; or Buy It Now @UiHelpers.Money(Model.BuyItNowPrice.Value)</text> }</div>
+        }
+        else if (Model.BestOfferEnabled && Model.Stock > 0) { <div class="prow-line">or Best Offer</div> }
+        <div class="prow-line">@(Model.FreeShipping ? "Free shipping" : Model.ShippingCost.HasValue ? "+US " + UiHelpers.Money(Model.ShippingCost.Value) + " shipping" : "+ shipping")</div>
+        @if (!string.IsNullOrWhiteSpace(Model.ItemLocation)) { <div class="prow-line">from @Model.ItemLocation</div> }
+        @if (Model.SoldCount > 0) { <div class="prow-line prow-strong">@Model.SoldCount.ToString("N0", CultureInfo.InvariantCulture) sold</div> }
+        @if (!string.IsNullOrEmpty(Model.StoreName ?? Model.SellerName)) { <div class="prow-line">@(Model.StoreName ?? Model.SellerName)</div> }
+    </div>
+</article>

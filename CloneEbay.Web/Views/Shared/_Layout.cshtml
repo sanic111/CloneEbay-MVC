@@ -1,9 +1,7 @@
 @using BusinessObjects.DTOs
 @inject Services.ICategoryService CategoryService
-@inject Services.INotificationService NotificationService
 @{
     var isAuth = User.Identity?.IsAuthenticated == true;
-    var userId = User.GetUserId();
     var userName = User.Identity?.Name ?? "";
     var avatar = User.FindFirst("picture")?.Value;
 
@@ -12,18 +10,13 @@
     try { navCategories = CategoryService.GetAll(); }
     catch (Exception) { navCategories = new List<CategoryItem>(); }
 
-    var unreadNotifications = 0;
-    if (isAuth && userId > 0)
-    {
-        try { unreadNotifications = NotificationService.GetUnreadCount(userId); }
-        catch (Exception) { unreadNotifications = 0; }
-    }
-
     var controllerName = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var actionName = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var onProductList = controllerName == "Products" && actionName == "Index";
     var currentKeyword = onProductList ? Context.Request.Query["keyword"].ToString() : "";
     var currentCategory = onProductList ? Context.Request.Query["categoryId"].ToString() : "";
+    // the Advanced search page uses eBay's reduced header (logo + page title) and footer
+    var advancedHeader = ViewData["AdvancedHeader"] is true;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -33,6 +26,7 @@
     <title>@ViewData["Title"] | CloneEbay</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="d-flex flex-column min-vh-100" data-buyer-auth="@(isAuth ? "true" : "false")">
     <div id="buyer-cart-token" hidden>@Html.AntiForgeryToken()</div>
@@ -110,10 +104,6 @@
                     </span>
                     <a class="topbar-icon" asp-area="" asp-controller="Notifications" asp-action="Index" aria-label="Notifications">
                         <svg class="icon icon-lg"><use href="/images/icons.svg#bell" /></svg>
-                        @if (unreadNotifications > 0)
-                        {
-                            <span data-notif-count class="buyer-cart-count">@(unreadNotifications > 99 ? "99+" : unreadNotifications.ToString())</span>
-                        }
                     </a>
                     <a class="topbar-icon" asp-area="" asp-controller="Cart" asp-action="Index" aria-label="Cart">
                         <svg class="icon icon-lg"><use href="/images/icons.svg#cart" /></svg><span data-cart-count class="buyer-cart-count" hidden></span>
@@ -126,6 +116,17 @@
             </div>
         </div>
 
+        @if (advancedHeader)
+        {
+            <div class="ebay-container adv-header">
+                <a class="ebay-logo" asp-area="" asp-controller="Home" asp-action="Index" aria-label="CloneEbay home">
+                    <span class="l-e">e</span><span class="l-b">b</span><span class="l-a">a</span><span class="l-y">y</span>
+                </a>
+                <h1 class="adv-header-title">@ViewData["HeaderTitle"]</h1>
+            </div>
+        }
+        else
+        {
         @* ------------------------------------------------ logo + search ------------------------------------------------ *@
         <div class="ebay-searchrow">
             <div class="ebay-container search-inner">
@@ -162,7 +163,7 @@
                     </select>
                 </form>
                 <button type="submit" form="ebaySearchForm" class="ebay-search-btn">Search</button>
-                <a class="advanced-link d-none d-xl-block" asp-area="" asp-controller="Products" asp-action="Index">Advanced</a>
+                <a class="advanced-link d-none d-xl-block" asp-area="" asp-controller="Products" asp-action="Advanced">Advanced</a>
             </div>
         </div>
 
@@ -177,6 +178,7 @@
                 <a asp-area="" asp-controller="Products" asp-action="Index" asp-route-sortBy="price_asc">Deals</a>
             </div>
         </nav>
+        }
     </header>
 
     <main class="ebay-container ebay-main flex-grow-1">
@@ -206,6 +208,25 @@
     </main>
 
     @* ------------------------------------------------ footer ------------------------------------------------ *@
+    @if (advancedHeader)
+    {
+        <footer class="adv-footer">
+            <div class="ebay-container">
+                <nav class="adv-footer-links" aria-label="Site links">
+                    <a href="#">About CloneEbay</a><a href="#">Announcements</a><a href="#">Community</a><a href="#">Security Center</a>
+                    <a href="#">Seller Center</a><a href="#">Policies</a><a href="#">Affiliates</a><a href="#">Product Safety Tips</a>
+                    <a href="#">Help &amp; Contact</a><a href="#">Site Map</a>
+                </nav>
+                <div class="adv-footer-legal">
+                    Copyright &copy; @DateTime.Now.Year CloneEbay Inc. All Rights Reserved.
+                    <a href="#">Accessibility</a>, <a href="#">User Agreement</a>, <a href="#">Privacy</a>, <a href="#">Payments Terms of Use</a>, <a href="#">Cookies</a>
+                    <span class="request-id">Request id: @Context.TraceIdentifier</span>
+                </div>
+            </div>
+        </footer>
+    }
+    else
+    {
     <footer class="ebay-footer">
         <div class="ebay-container">
             <div class="footer-grid">
@@ -289,6 +310,7 @@
             </div>
         </div>
     </footer>
+    }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

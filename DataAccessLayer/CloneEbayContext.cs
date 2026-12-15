@@ -98,6 +98,7 @@ public class CloneEbayContext : DbContext
                     int precision = 10, scale = 2;
                     if (name == "DiscountPercent" || name == "PositiveRate") { precision = 5; scale = 2; }
                     if (name == "AverageRating") { precision = 3; scale = 2; }
+                    if (name is "ShipCostRating" or "ShipSpeedRating" or "CommRating") { precision = 3; scale = 1; }
                     property.SetPrecision(precision);
                     property.SetScale(scale);
                 }

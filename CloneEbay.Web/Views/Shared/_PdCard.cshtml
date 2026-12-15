@@ -1,0 +1,22 @@
+@model ProductListItem
+@{
+    var price = Model.IsAuction ? (Model.CurrentBid ?? Model.Price) : Model.Price;
+    var meta = new List<string>();
+    if (Model.HasVariants) meta.Add("Multiple options");
+    if (!string.IsNullOrWhiteSpace(Model.Brand)) meta.Add(Model.Brand!);
+    var direct = Model.StoreName ?? Model.SellerName;
+}
+<a class="pd-card" asp-area="" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">
+    <span class="pd-card-img">
+        <img src="@Model.ImageUrl" loading="lazy" alt="" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+    </span>
+    <span class="pd-card-title">@Model.Title</span>
+    <span class="pd-card-meta">@string.Join(" \u00b7 ", meta)</span>
+    <span class="pd-card-cond">@(string.IsNullOrWhiteSpace(Model.ItemCondition) ? "" : Model.ItemCondition)</span>
+    <span class="pd-card-price">&#8363;@UiHelpers.Vnd(price)</span>
+    <span class="pd-card-ship">@(Model.FreeShipping ? "Free delivery" : Model.ShippingCost.HasValue ? "+ VND" + UiHelpers.Vnd(Model.ShippingCost.Value) + " delivery" : "+ delivery")</span>
+    @if (Model.AuthorizedSeller && !string.IsNullOrEmpty(direct))
+    {
+        <span class="pd-card-direct"><svg class="pd-ic pd-ic-blue" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2"/></svg> Direct from @direct</span>
+    }
+</a>

@@ -168,3 +168,12 @@ git checkout -b develop && git push -u origin develop
 * Email xác nhận chỉ là Order received (Pending). SMTP chấp nhận thư không bảo đảm vào inbox. Không tự retry Failed/Sending; kiểm tra thủ công để hạn chế email trùng. Không gửi email cho đơn lịch sử.
 * Payment/Coupon chưa tích hợp. Pending order giữ tồn kho và tiêu thụ quyền mua đặc biệt; chưa có hết hạn, hoàn kho tự động hoặc khôi phục quyền mua khi hủy. Guest chưa có luồng truy cập đơn qua email/token.
 * Docker/CI cần cấu hình kết nối phù hợp môi trường; connection string Windows Authentication ở local không dùng nguyên xi trong Linux container.
+
+## Trang chi tiết sản phẩm & Advanced search (kiểu eBay)
+
+Chạy thêm `database/07_product_detail_advanced_search.sql` (sau 01-06) trước khi mở site. Script này thêm cột cho `Product`/`Store`,
+dữ liệu demo và sản phẩm mẫu "Crocs Adult Classic Fleece Lined Clogs". Nếu bỏ qua, trang sản phẩm sẽ lỗi `Invalid column name`.
+
+- Chi tiết sản phẩm: `/Products/Details/{id}`; Advanced search: `/Products/Advanced`; tìm theo số item: `/Products/Item?number=`; tìm cửa hàng: `/Products/Stores`.
+- Giá hiển thị thêm VND với tỉ giá cố định `CurrencyHelper.UsdToVnd = 26078`.
+- Số liệu sold/watchers/feedback/đánh giá seller là dữ liệu seed (demo), không phải thống kê thật. Coupon chỉ hiển thị, chưa tích hợp thanh toán.

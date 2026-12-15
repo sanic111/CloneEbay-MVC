@@ -1,4 +1,5 @@
-﻿@model ProductDetailViewModel
+@using BusinessObjects.Helpers
+@model ProductDetailViewModel
 @{
     var p = Model.Product;
     ViewData["Title"] = p.Title;
@@ -10,79 +11,156 @@
     var hybridAvailable = auctionOpen && p.BuyItNowPrice.HasValue && p.BidCount == 0;
     var signedIn = User.GetUserId() > 0;
     var canBidAccount = signedIn && User.IsInRole(Roles.Buyer) && User.GetUserId() != p.SellerId;
-    var sellerLabel = !string.IsNullOrEmpty(p.StoreName) ? p.StoreName
-        : !string.IsNullOrEmpty(p.SellerName) ? p.SellerName : "Seller";
+
+    var sel = p.Seller;
+    var coupon = p.IsAuction ? null : p.Coupon;
+    var hasVariants = p.Variants.Count > 0;
+    const string shipCode = "VN", shipName = "Vietnam";            // same "Vietnam, 11500" as the header
+    var ships = ShippingRules.ShipsTo(p.ShipsTo, shipCode);
+    var price = p.IsAuction ? (p.CurrentBid ?? p.Price) : p.Price;
+    var sizeKey = p.Variants.Keys.FirstOrDefault(k => k.Contains("size", StringComparison.OrdinalIgnoreCase));
+    var storeName = sel.DisplayName;
+    var conditionText = string.IsNullOrWhiteSpace(p.ItemCondition) ? "Not specified" : p.ItemCondition!;
+    var conditionHelp = conditionText.StartsWith("New with box") ? "This item is brand new and has never been used. It still has the original tags and/or box."
+        : conditionText.StartsWith("New") ? "A brand-new, unused, unopened and undamaged item in its original packaging (where packaging is applicable)."
+        : conditionText.StartsWith("Used") ? "An item that has been used previously. It may show signs of wear; see the photos and description for details."
+        : "The seller has not specified the condition of this item.";
+    string Ago(DateTime? at)
+    {
+        if (!at.HasValue) return "Past month";
+        var days = (DateTime.UtcNow - at.Value).TotalDays;
+        return days <= 31 ? "Past month" : days <= 183 ? "Past 6 months" : "More than 6 months ago";
+    }
+    var info = new Microsoft.AspNetCore.Html.HtmlString("<svg class=\"pd-ic pd-ic-info\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M12 11v6M12 7.5v.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>");
+    var tickets = new List<(string Label, string Value)>();
+    foreach (var kv in p.ItemSpecifics)
+    {
+        if (kv.Key.Equals("Brand", StringComparison.OrdinalIgnoreCase) || kv.Key.Equals("Condition", StringComparison.OrdinalIgnoreCase)) continue;
+        tickets.Add((kv.Key, kv.Value));
+    }
 }
 
-<link rel="stylesheet" href="~/css/product-detail.css" asp-append-version="true" />
+<div class="pd" data-product-id="@p.Id">
 
-<div class="pd">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb small">
-            <li class="breadcrumb-item"><a asp-area="" asp-controller="Home" asp-action="Index">Home</a></li>
-            <li class="breadcrumb-item"><a asp-area="" asp-controller="Products" asp-action="Index">Products</a></li>
-            @if (p.CategoryId.HasValue)
+    @if (sel.Id.HasValue && sel.OtherItems.Count > 0)
+    {
+        <div class="pd-brandbar">
+            <span class="pd-brandbar-text">Find similar items from</span>
+            <span class="pd-avatar pd-avatar-sm" style="background:@UiHelpers.AvatarColor(storeName)" aria-hidden="true">@TextHelper.Initials(storeName)</span>
+            <a class="pd-brandbar-name" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">@storeName</a>
+            @if (p.AuthorizedSeller)
             {
-                <li class="breadcrumb-item"><a asp-area="" asp-controller="Products" asp-action="Index" asp-route-categoryId="@p.CategoryId">@p.CategoryName</a></li>
+                <span class="pd-brandbar-direct"><svg class="pd-ic pd-ic-blue" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2"/></svg> Direct from @storeName</span>
             }
-            <li class="breadcrumb-item active" aria-current="page">@p.Title</li>
-        </ol>
-    </nav>
+            <span class="pd-brandbar-thumbs">
+                @foreach (var o in sel.OtherItems)
+                {
+                    <a asp-controller="Products" asp-action="Details" asp-route-id="@o.Id" title="@o.Title"><img src="@o.ImageUrl" alt="@o.Title" onerror="this.onerror=null;this.src='/images/no-image.svg';" /></a>
+                }
+            </span>
+            <a class="pd-btn-pill" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">Shop store</a>
+            <span class="pd-sponsored">Sponsored</span>
+        </div>
+    }
 
-    <div class="pd-top">
+    @if (coupon != null)
+    {
+        <div class="pd-promo">
+            <span class="pd-promo-title">EXTRA <span class="pd-red">@coupon.Percent.ToString("0.##")% OFF</span> with code @coupon.Code</span>
+            <a href="#pdCoupon">See all eligible items and terms <span aria-hidden="true">&#9656;</span></a>
+        </div>
+    }
+
+    <div class="pd-main">
+        @* ------------------------------------------------ gallery ------------------------------------------------ *@
         <div class="pd-gallery">
-            @if (images.Count > 1)
-            {
-                <div class="pd-thumbs">
-                    @foreach (var img in images)
-                    {
-                        <img src="@img" class="thumb" data-gallery-thumb alt="" loading="lazy"
-                             onerror="this.onerror=null;this.src='/images/no-image.svg';" />
-                    }
-                </div>
-            }
+            <div class="pd-thumbs" role="list" aria-label="Item photos">
+                @for (var i = 0; i < images.Count; i++)
+                {
+                    <button type="button" class="pd-thumb @(i == 0 ? "active" : "")" data-pd-thumb data-src="@images[i]" aria-label="Photo @(i + 1) of @images.Count">
+                        <img src="@images[i]" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                    </button>
+                }
+            </div>
             <div class="pd-stage">
-                <img id="mainImage" src="@images[0]" class="detail-img" alt="@p.Title"
+                @if (p.SoldToday > 0)
+                {
+                    <span class="pd-badge-sold">@p.SoldToday SOLD TODAY</span>
+                }
+                <div class="pd-stage-tools">
+                    <button type="button" class="pd-round" data-pd-expand data-bs-toggle="modal" data-bs-target="#pdLightbox" aria-label="Enlarge photo">
+                        <svg class="pd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </button>
+                    <button type="button" class="pd-pill" data-heart="@p.Id" aria-pressed="false" aria-label="Add to Watchlist">
+                        @if (p.WatchCount > 0) { <span>@p.WatchCount</span> }
+                        <svg class="pd-ic pd-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.2 3.3 5 6.5 5c2 0 3.5 1.1 5.5 3.2C14 6.100 15.500 5 17.500 5c3.200 0 4.900 3.200 3.800 6.300-1.800 4.600-9.300 9.200-9.300 9.200z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                    </button>
+                </div>
+                @if (images.Count > 1)
+                {
+                    <button type="button" class="pd-arrow pd-arrow-prev" data-pd-step="-1" aria-label="Previous photo">&#8249;</button>
+                    <button type="button" class="pd-arrow pd-arrow-next" data-pd-step="1" aria-label="Next photo">&#8250;</button>
+                }
+                <img id="mainImage" src="@images[0]" class="pd-stage-img" alt="@p.Title"
                      onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+            </div>
+            <div class="pd-gallery-foot">
+                <button type="button" class="pd-btn-pill pd-share" data-pd-share>
+                    <svg class="pd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 12v7h14v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Share
+                </button>
+                <span class="pd-share-note" data-pd-share-note role="status" aria-live="polite"></span>
             </div>
         </div>
 
+        @* ------------------------------------------------ info / buy box ------------------------------------------------ *@
         <div class="pd-info">
             <h1 class="pd-title">@p.Title</h1>
-
-            <div class="pd-seller">
-                <span class="pd-avatar" aria-hidden="true">@sellerLabel.Substring(0, 1).ToUpperInvariant()</span>
-                <div>
-                    <strong>@sellerLabel</strong>
-                    <div class="small">
-                        <span class="text-warning">@UiHelpers.Stars(p.AverageRating)</span>
-                        <a href="#reviews">@p.ReviewCount product review(s)</a>
-                    </div>
-                </div>
+            @if (!string.IsNullOrWhiteSpace(p.Subtitle))
+            {
+                <div class="pd-subtitle">@p.Subtitle</div>
+            }
+            <div class="pd-rating">
+                <span class="pd-stars" aria-hidden="true">@UiHelpers.Stars(p.AverageRating)</span>
+                <a href="#pdFeedback" class="pd-rating-text">@(p.AverageRating.HasValue ? p.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture) : "No ratings") (@p.ReviewCount review(s))</a>
             </div>
 
+            @if (sel.Id.HasValue)
+            {
+                <div class="pd-seller">
+                    <a class="pd-avatar" style="background:@UiHelpers.AvatarColor(storeName)" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id" aria-label="@storeName">@TextHelper.Initials(storeName)</a>
+                    <div class="pd-seller-main">
+                        <div class="pd-seller-name"><a asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">@storeName</a> <span class="pd-muted">(@sel.FeedbackCount)</span></div>
+                        <div class="pd-seller-links">
+                            @if (sel.FeedbackCount > 0)
+                            {
+                                <a href="#pdFeedback">@sel.PositiveRate.ToString("0.#", CultureInfo.InvariantCulture)% positive</a>
+                            }
+                            else
+                            {
+                                <span class="pd-muted">No feedback yet</span>
+                            }
+                            <span class="pd-dot" aria-hidden="true">&bull;</span>
+                            <a asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">Seller's other items</a>
+                            <span class="pd-dot" aria-hidden="true">&bull;</span>
+                            <button type="button" class="pd-btn-pill pd-btn-xs" data-bs-toggle="modal" data-bs-target="#pdMessageModal">Message</button>
+                        </div>
+                    </div>
+                    <a class="pd-chevron" href="#pdSeller" aria-label="About this seller">&#8250;</a>
+                </div>
+            }
+
+            @* ---------------- price ---------------- *@
             @if (p.IsAuction)
             {
-                <div data-auction-status-url="@Url.Action("Status", "Auctions", new { productId = p.Id })">
-                    <div class="text-muted small" data-bid-label>@(p.BidCount > 0 ? "Current bid:" : "Starting bid:")</div>
+                <div class="pd-auction" data-auction-status-url="@Url.Action("Status", "Auctions", new { productId = p.Id })">
+                    <div class="pd-muted small" data-bid-label>@(p.BidCount > 0 ? "Current bid:" : "Starting bid:")</div>
                     <div class="pd-price" data-current-bid>@UiHelpers.Money(p.CurrentBid ?? p.Price)</div>
-                    <button type="button" class="btn btn-link px-0 small" data-bs-toggle="modal" data-bs-target="#bidHistoryModal"><span data-bid-count>@p.BidCount</span> bid(s)</button>
+                    <button type="button" class="pd-linkbtn" data-bs-toggle="modal" data-bs-target="#bidHistoryModal"><span data-bid-count>@p.BidCount</span> bid(s)</button>
                     <div class="fw-semibold mb-2" data-my-bid-status aria-live="polite"></div>
                     <div class="small text-muted mb-2" data-reserve-status></div>
-                    <div class="small text-muted mb-2" data-my-maximum></div>
+                    <div class="small text-muted mb-3" data-my-maximum></div>
                     <div class="small text-danger mb-2" data-bid-refresh-error role="status"></div>
-                </div>
-                <div class="small mb-2">
-                    @if (auctionOpen)
-                    {
-                        <span>Time left: </span>
-                        <span class="fw-semibold text-danger" data-auction-countdown="@(DateTime.SpecifyKind(p.AuctionEndTime!.Value, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture))">Calculating...</span>
-                        <span class="text-muted">(ends @p.AuctionEndTime.Value.ToString("dd/MM/yyyy HH:mm") UTC)</span>
-                    }
-                    else
-                    {
-                        <span class="text-muted">Auction unavailable or ended</span>
-                    }
                 </div>
                 <div class="modal fade" id="bidHistoryModal" tabindex="-1" aria-labelledby="bidHistoryTitle" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
@@ -95,33 +173,75 @@
                         </div>
                     </div>
                 </div>
+            }
+            else
+            {
+                <div class="pd-priceblock">
+                    <div class="pd-price">US @UiHelpers.Money(p.Price)</div>
+                    <div class="pd-approx">Approximately <span>@UiHelpers.Vnd(p.Price) VND</span></div>
+                    @if (p.OnSale)
+                    {
+                        <div class="pd-listprice">List price <s>US @UiHelpers.Money(p.ListPrice!.Value)</s> (@p.PercentOff% off) <span class="pd-tip" tabindex="0" title="The seller's original price before the discount.">@info</span></div>
+                    }
+                    @if (coupon != null)
+                    {
+                        <div class="pd-couponprice"><span>@UiHelpers.Vnd(p.Price * (1 - coupon.Percent / 100m)) &#8363;</span> with coupon code <a href="#pdCoupon">Price details</a></div>
+                    }
+                </div>
+            }
 
-                <div class="buyer-product-actions">
+            @* ---------------- condition ---------------- *@
+            <div class="pd-row">
+                <span class="pd-label">Condition:</span>
+                <span class="pd-value"><strong>@conditionText</strong> <span class="pd-tip" tabindex="0" title="@conditionHelp">@info</span></span>
+            </div>
+
+            @if (p.IsAuction)
+            {
+                <div class="pd-row">
+                    <span class="pd-label">Availability:</span>
+                    <span class="pd-value">@(p.Stock > 0 ? Html.Raw("<span class=\"pd-green\">In stock (" + p.Stock + ")</span>") : Html.Raw("<span class=\"pd-red\">Out of stock</span>"))</span>
+                </div>
+                <div class="pd-row">
+                    <span class="pd-label">Time left:</span>
+                    <span class="pd-value">
+                        @if (auctionOpen)
+                        {
+                            <span class="fw-semibold text-danger" data-auction-countdown="@(DateTime.SpecifyKind(p.AuctionEndTime!.Value, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture))">Calculating...</span>
+                            <span class="pd-muted small">Ends @p.AuctionEndTime.Value.ToString("dd/MM/yyyy HH:mm") UTC</span>
+                        }
+                        else
+                        {
+                            <span class="pd-muted">Auction unavailable or ended</span>
+                        }
+                    </span>
+                </div>
+
+                <div class="pd-actions">
                     @if (auctionOpen)
                     {
                         if (canBidAccount)
                         {
-                            <button type="button" class="buyer-primary" data-auction-action data-bs-toggle="modal" data-bs-target="#bidPreviewModal">Place bid</button>
+                            <button type="button" class="pd-btn-primary" data-auction-action data-bs-toggle="modal" data-bs-target="#bidPreviewModal">Place bid</button>
                         }
                         else if (!signedIn)
                         {
-                            <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@returnUrl" class="buyer-primary" data-auction-action>Place bid</a>
-                            <p class="small text-muted">Sign in to place a bid.</p>
+                            <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@returnUrl" class="pd-btn-primary" data-auction-action>Place bid</a>
+                            <p class="small text-muted mb-0">Sign in to place a bid.</p>
                         }
                         if (hybridAvailable)
                         {
                             <div data-hybrid-option>
-                                <div class="text-muted small">Buy It Now price:</div>
-                                <div class="h4">@UiHelpers.Money(p.BuyItNowPrice!.Value)</div>
-                                <button type="button" class="buyer-outline" data-auction-action data-bs-toggle="modal" data-bs-target="#auctionBuyPreviewModal">Buy It Now</button>
+                                <div class="pd-muted small mb-1">Buy It Now price: <strong class="pd-text">@UiHelpers.Money(p.BuyItNowPrice!.Value)</strong></div>
+                                <button type="button" class="pd-btn-outline" data-auction-action data-bs-toggle="modal" data-bs-target="#auctionBuyPreviewModal">Buy It Now</button>
                             </div>
                         }
                         else if (p.BuyItNowPrice.HasValue && p.BidCount > 0)
                         {
-                            <p class="small text-muted">Buy It Now is no longer available after a bid.</p>
+                            <p class="small text-muted mb-0">Buy It Now is no longer available after a bid.</p>
                         }
                     }
-                    <button type="button" class="buyer-outline" data-heart="@p.Id" aria-pressed="false">♡ Add to Watchlist</button>
+                    <button type="button" class="pd-btn-outline" data-heart="@p.Id" aria-pressed="false"><svg class="pd-ic pd-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.2 3.3 5 6.5 5c2 0 3.5 1.1 5.5 3.2C14 6.1 15.5 5 17.5 5c3.2 0 4.9 3.2 3.8 6.3-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Add to Watchlist</button>
                 </div>
                 if (auctionOpen && canBidAccount)
                 {
@@ -139,7 +259,7 @@
                                         <p class="small text-muted mt-2" data-minimum-bid>Checking minimum bid...</p>
                                         <p class="small text-muted">Your maximum bid will remain private. We bid on your behalf up to your limit.</p>
                                         <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="commitment" value="true" id="bidCommitment" required /><label class="form-check-label" for="bidCommitment">I agree to purchase this item if I win.</label></div>
-                                        <button type="submit" class="buyer-primary w-100" data-submit-bid disabled>Place bid</button>
+                                        <button type="submit" class="pd-btn-primary w-100" data-submit-bid disabled>Place bid</button>
                                     </form>
                                 </div>
                             </div>
@@ -152,7 +272,7 @@
                         <div class="modal-dialog modal-dialog-centered">
                             <div class="modal-content">
                                 <div class="modal-header"><h2 class="modal-title h5" id="auctionBuyPreviewTitle">Buy It Now</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                                <div class="modal-body"><div class="d-flex gap-3 mb-3"><img src="@images[0]" width="90" height="90" class="object-fit-contain rounded" alt="@p.Title" /><div><strong>@p.Title</strong><div>@UiHelpers.Money(p.BuyItNowPrice!.Value)</div></div></div><a class="buyer-primary w-100" asp-controller="Checkout" asp-action="Index" asp-route-productId="@p.Id" asp-route-purchaseType="AuctionBuyItNow">@(signedIn ? "Go to checkout" : "Sign in to checkout")</a><p class="small text-muted mt-2 mb-0">Buy It Now is subject to availability until the order is placed.</p></div>
+                                <div class="modal-body"><div class="d-flex gap-3 mb-3"><img src="@images[0]" width="90" height="90" class="object-fit-contain rounded" alt="@p.Title" /><div><strong>@p.Title</strong><div>@UiHelpers.Money(p.BuyItNowPrice!.Value)</div></div></div><a class="pd-btn-primary w-100" asp-controller="Checkout" asp-action="Index" asp-route-productId="@p.Id" asp-route-purchaseType="AuctionBuyItNow">@(signedIn ? "Go to checkout" : "Sign in to checkout")</a><p class="small text-muted mt-2 mb-0">Buy It Now is subject to availability until the order is placed.</p></div>
                             </div>
                         </div>
                     </div>
@@ -160,30 +280,69 @@
             }
             else
             {
-                <div class="pd-price">@UiHelpers.Money(p.Price)</div>
-                <form asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="buyer-product-actions" data-add-cart>
+                <form asp-area="" asp-controller="Cart" asp-action="Add" method="post" class="pd-buybox" data-add-cart data-pd-buybox>
                     <input type="hidden" name="productId" value="@p.Id" />
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <div class="pd-quantity">
-                        <label for="buyQuantity">Quantity:</label>
-                        <input id="buyQuantity" type="number" name="quantity" value="1" min="1" max="@(Math.Max(p.Stock, 1))" class="form-control buyer-quantity" />
-                        <span class="small @(p.Stock > 0 ? "text-muted" : "text-danger")">@(p.Stock > 0 ? $"{p.Stock} available" : "Out of stock")</span>
-                    </div>
-                    <button type="submit" asp-controller="Checkout" asp-action="BuyNow" class="buyer-primary" data-buy-now disabled="@(p.Stock <= 0 || p.IsAuction)">Buy It Now</button>
-                    <button type="submit" class="buyer-outline" data-add-button disabled="@(p.Stock <= 0 || p.IsAuction)">Add to cart</button>
-                    <a asp-area="" asp-controller="Cart" asp-action="Index" class="buyer-outline d-none" data-see-cart>See in cart</a>
-                    <button type="button" class="buyer-outline" data-heart="@p.Id" aria-pressed="false">♡ Add to Watchlist</button>
-                    <div class="alert alert-danger d-none mt-2" role="alert" data-cart-error></div>
-                    @if (!signedIn)
+
+                    @foreach (var variant in p.Variants)
                     {
-                        <div class="modal fade buyer-buy-now-modal" id="buyNowModal" tabindex="-1" aria-labelledby="buyNowModalTitle" aria-hidden="true">
+                        <label class="pd-select">
+                            <span class="pd-select-label">@variant.Key:</span>
+                            <select data-pd-variant="@variant.Key" aria-label="@variant.Key">
+                                <option value="">Select</option>
+                                @foreach (var option in variant.Value)
+                                {
+                                    <option value="@option">@option</option>
+                                }
+                            </select>
+                        </label>
+                    }
+                    <div class="pd-variant-error" data-pd-variant-error role="alert" hidden></div>
+
+                    <div class="pd-row pd-qtyrow">
+                        <label class="pd-label" for="buyQuantity">Quantity:</label>
+                        <input id="buyQuantity" type="number" name="quantity" value="1" min="1" max="@(Math.Max(p.Stock, 1))" class="pd-qty" disabled="@hasVariants" />
+                        <span class="pd-muted">
+                            @if (p.Stock <= 0) { <span class="pd-red">Out of stock</span> }
+                            else { <text>@p.Stock available</text> }
+                            @if (p.SoldCount > 0) { <text> &nbsp;&bull;&nbsp; @p.SoldCount.ToString("N0", CultureInfo.InvariantCulture) sold</text> }
+                        </span>
+                    </div>
+
+                    @if (coupon != null)
+                    {
+                        <div class="pd-couponbox" id="pdCoupon">
+                            <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5V4h8.500L21 13.500 13.500 21 3 12.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/><circle cx="7.500" cy="8" r="1.300" fill="currentColor"/></svg>
+                            <div class="pd-couponbox-text">
+                                <strong>@coupon.Percent.ToString("0.##")% off with code @coupon.Code</strong>
+                                @if (coupon.EndDate.HasValue)
+                                {
+                                    <div class="pd-muted small">Ends @coupon.EndDate.Value.ToString("d MMM", CultureInfo.InvariantCulture)</div>
+                                }
+                            </div>
+                            <a href="#" data-bs-toggle="modal" data-bs-target="#pdCouponModal">See details</a>
+                        </div>
+                    }
+
+                    <div class="pd-actions">
+                        <button type="submit" asp-controller="Checkout" asp-action="BuyNow" class="pd-btn-primary" data-buy-now disabled="@(p.Stock <= 0 || p.IsAuction)">Buy It Now</button>
+                        <button type="submit" class="pd-btn-outline" data-add-button disabled="@(p.Stock <= 0 || p.IsAuction)">Add to cart</button>
+                        <a asp-area="" asp-controller="Cart" asp-action="Index" class="pd-btn-outline d-none" data-see-cart>See in cart</a>
+                        <button type="button" class="pd-btn-outline" data-heart="@p.Id" aria-pressed="false"><svg class="pd-ic pd-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.2 3.3 5 6.5 5c2 0 3.5 1.1 5.5 3.2C14 6.1 15.5 5 17.5 5c3.2 0 4.9 3.2 3.8 6.3-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Add to Watchlist</button>
+                    </div>
+                    <div class="alert alert-danger d-none mt-2" role="alert" data-cart-error></div>
+                    @if (User.GetUserId() <= 0)
+                    {
+                        <div class="modal fade buyer-buy-now-modal" id="buyNowModal" tabindex="-1"
+                             aria-labelledby="buyNowModalTitle" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content">
                                     <button type="button" class="btn-close buyer-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                     <div class="modal-body buyer-modal-body">
                                         <h2 id="buyNowModalTitle" class="visually-hidden">Choose how to check out</h2>
                                         <div class="buyer-modal-product">
-                                            <img src="@images[0]" alt="@p.Title" class="buyer-modal-image" onerror="this.onerror=null;this.src='/images/no-image.svg';" />
+                                            <img src="@images[0]" alt="@p.Title" class="buyer-modal-image"
+                                                 onerror="this.onerror=null;this.src='/images/no-image.svg';" />
                                             <div class="buyer-modal-title">@p.Title</div>
                                         </div>
                                         <div class="buyer-modal-actions">
@@ -208,67 +367,390 @@
                     <partial name="_BestOffer" model="p" />
                 }
             }
+
+            @* ---------------- reassurance box ---------------- *@
+            <div class="pd-assure">
+                @if (p.WatchCount > 0)
+                {
+                    <div class="pd-assure-row">
+                        <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.500h6L10 21l8-10.500h-6L13 3z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>
+                        <div><strong>People want this.</strong> @p.WatchCount.ToString("N0", CultureInfo.InvariantCulture) people are watching this.</div>
+                    </div>
+                }
+                @if (p.ReturnsAccepted)
+                {
+                    <div class="pd-assure-row">
+                        <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg>
+                        <div><strong>Breathe easy.</strong> @(p.FreeShipping && p.FreeReturns ? "Free shipping and returns." : p.FreeReturns ? "Free returns." : "Returns accepted.")</div>
+                    </div>
+                }
+            </div>
+
+            @* ---------------- shipping, returns, payments ---------------- *@
+            <section class="pd-ship" aria-labelledby="pdShipTitle">
+                <h2 id="pdShipTitle" class="pd-h3">Shipping, returns, and payments</h2>
+                <div class="pd-row pd-row-top">
+                    <span class="pd-label">Shipping:</span>
+                    <span class="pd-value">
+                        @if (!ships)
+                        {
+                            <span class="pd-red fw-semibold">Does not ship to @shipName.</span> <a href="#" data-bs-toggle="modal" data-bs-target="#pdShipModal">See details</a>
+                        }
+                        else if (p.FreeShipping)
+                        {
+                            <strong>Free shipping.</strong> <span class="pd-muted">to @shipName</span> <a href="#" data-bs-toggle="modal" data-bs-target="#pdShipModal">See details</a>
+                        }
+                        else
+                        {
+                            <strong>US @UiHelpers.Money(p.ShippingCost ?? 0m)</strong> <span class="pd-muted">(approx. @UiHelpers.Vnd(p.ShippingCost ?? 0m) VND)</span> <a href="#" data-bs-toggle="modal" data-bs-target="#pdShipModal">See details</a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(p.ItemLocation))
+                        {
+                            <div class="pd-muted small">Located in: @p.ItemLocation</div>
+                        }
+                    </span>
+                </div>
+                <div class="pd-row">
+                    <span class="pd-label">Delivery:</span>
+                    <span class="pd-value">
+                        @if (ships) { <text>Estimated between <strong>@DateTime.UtcNow.AddDays(7).ToString("ddd, MMM d", CultureInfo.InvariantCulture)</strong> and <strong>@DateTime.UtcNow.AddDays(14).ToString("ddd, MMM d", CultureInfo.InvariantCulture)</strong></text> }
+                        else { <text>Varies</text> }
+                    </span>
+                </div>
+                <div class="pd-row">
+                    <span class="pd-label">Returns:</span>
+                    <span class="pd-value">
+                        @if (p.ReturnsAccepted)
+                        {
+                            <text>@(p.ReturnDays ?? 30) days returns. @(p.FreeReturns ? "Seller" : "Buyer") pays for return shipping.</text> <a href="#" data-bs-toggle="modal" data-bs-target="#pdShipModal">See details</a>
+                        }
+                        else { <text>No returns accepted.</text> }
+                    </span>
+                </div>
+                <div class="pd-row pd-row-top">
+                    <span class="pd-label">Payments:</span>
+                    <span class="pd-value">
+                        <span class="pd-pay" aria-label="Accepted payment methods">
+                            <span class="pd-pay-item pd-pay-paypal">PayPal</span>
+                            <span class="pd-pay-item pd-pay-gpay">G Pay</span>
+                            <span class="pd-pay-item pd-pay-visa">VISA</span>
+                            <span class="pd-pay-item pd-pay-mc"><i></i><i></i></span>
+                            <span class="pd-pay-item pd-pay-disc">DISCOVER</span>
+                            <span class="pd-pay-item pd-pay-diners">&#9711;</span>
+                        </span>
+                        <div><a href="#" data-bs-toggle="modal" data-bs-target="#pdShipModal">See details</a></div>
+                    </span>
+                </div>
+            </section>
+
+            <section class="pd-confidence" aria-labelledby="pdConfTitle">
+                <h2 id="pdConfTitle" class="pd-h3">Shop with confidence</h2>
+                @if (p.AuthorizedSeller)
+                {
+                    <div class="pd-conf-row">
+                        <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 20 6v6c0 4.500-3.200 8-8 9.500C7.200 20 4 16.500 4 12V6l8-3.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/><path d="M8.500 12.200l2.500 2.500 4.500-5" fill="none" stroke="currentColor" stroke-width="1.800"/></svg>
+                        <div><strong>Direct from @storeName</strong><div class="pd-muted">Item sold directly by the brand.</div></div>
+                    </div>
+                }
+                @if (sel.TopRated)
+                {
+                    <div class="pd-conf-row">
+                        <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/><path d="m12 7 1.200 2.400 2.600.4-1.900 1.800.5 2.600L12 13l-2.400 1.200.5-2.600L8.200 9.800l2.600-.4L12 7z" fill="currentColor"/></svg>
+                        <div><strong>Top Rated Plus</strong><div class="pd-muted">Top rated seller, fast shipping, and free returns. <a href="#">Learn more</a></div></div>
+                    </div>
+                }
+                @if (p.AuthenticityGuarantee)
+                {
+                    <div class="pd-conf-row">
+                        <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M8 12.300l2.800 2.800L16.300 9" fill="none" stroke="currentColor" stroke-width="1.800"/></svg>
+                        <div><strong>Authenticity Guarantee</strong><div class="pd-muted">Authenticated by experts before it ships to you.</div></div>
+                    </div>
+                }
+                <div class="pd-conf-row">
+                    <svg class="pd-ic pd-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 20 6v6c0 4.500-3.200 8-8 9.500C7.200 20 4 16.500 4 12V6l8-3.500z" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/><path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>
+                    <div><strong>CloneEbay Money Back Guarantee</strong><div class="pd-muted">Get the item you ordered or your money back. <a href="#">Learn more</a></div></div>
+                </div>
+            </section>
         </div>
     </div>
 
-    <section class="pd-section">
-        <h2>About this item</h2>
-        <dl class="pd-specs">
-            <div><dt>Category</dt><dd>@(p.CategoryName ?? "-")</dd></div>
-            <div><dt>Seller</dt><dd>@(p.SellerName ?? "-")</dd></div>
-            <div><dt>Store</dt><dd>@(p.StoreName ?? "-")</dd></div>
-            <div><dt>Availability</dt><dd>@(p.Stock > 0 ? $"In stock ({p.Stock})" : "Out of stock")</dd></div>
-        </dl>
-    </section>
-
-    <section class="pd-section">
-        <h2>Item description from the seller</h2>
-        <p class="description">@(string.IsNullOrWhiteSpace(p.Description) ? "No description." : p.Description)</p>
-    </section>
-
-    <section class="pd-section" id="reviews">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <h2 class="mb-0">Product reviews (@p.ReviewCount)</h2>
-            @if (Model.CanReview)
-            {
-                <a asp-controller="Reviews" asp-action="Create" asp-route-productId="@p.Id" asp-route-returnUrl="@(returnUrl + "#reviews")" class="btn btn-primary btn-sm">
-                    Write a review
-                </a>
-            }
-        </div>
-        <p>
-            <span class="text-warning">@UiHelpers.Stars(p.AverageRating)</span>
-            @(p.AverageRating.HasValue? p.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture) : "No ratings")
-        </p>
-        @if (p.Reviews.Count == 0)
-        {
-            <p class="text-muted">This product has no review yet.</p>
-        }
-        @foreach (var rv in p.Reviews)
-        {
-            <div class="pd-review">
-                <div><strong>@(rv.ReviewerName ?? "Anonymous")</strong> <small class="text-muted">@(rv.CreatedAt?.ToString("dd/MM/yyyy HH:mm"))</small></div>
-                <div class="text-warning">@UiHelpers.Stars(rv.Rating)</div>
-                <div class="description">@rv.Comment</div>
-            </div>
-        }
-    </section>
-
+    @* ------------------------------------------------ similar items ------------------------------------------------ *@
     @if (Model.Related.Count > 0)
     {
-        <section class="pd-section">
-            <h2>Related products</h2>
-            <div class="row row-cols-2 row-cols-md-4 g-3">
-                @foreach (var item in Model.Related)
-                {
-                    <div class="col"><partial name="_ProductCard" model="item" /></div>
-                }
+        <section class="pd-carousel" aria-labelledby="pdSimTitle">
+            <div class="pd-car-head">
+                <div><h2 id="pdSimTitle" class="pd-h2">Similar items</h2><div class="pd-sponsored">Sponsored</div></div>
+                <a asp-controller="Products" asp-action="Index" asp-route-categoryId="@p.CategoryId">See all</a>
+            </div>
+            <div class="pd-car-wrap">
+                <button type="button" class="pd-car-arrow pd-car-prev" data-scroll="-1" data-target="pdSimTrack" aria-label="Scroll left">&#8249;</button>
+                <div class="pd-track" id="pdSimTrack">
+                    @foreach (var item in Model.Related) { <partial name="_PdCard" model="item" /> }
+                </div>
+                <button type="button" class="pd-car-arrow pd-car-next" data-scroll="1" data-target="pdSimTrack" aria-label="Scroll right">&#8250;</button>
             </div>
         </section>
     }
+
+    @if (sizeKey != null)
+    {
+        <section class="pd-sizebar" aria-label="Your size">
+            <div>
+                <h2 class="pd-h3 mb-1">What's your size?</h2>
+                <div class="pd-muted">Add your size to optimize your experience.</div>
+            </div>
+            <button type="button" class="pd-btn-pill pd-btn-blue" data-pd-focus-size>Add your size</button>
+        </section>
+    }
+
+    @if (Model.Explore.Count > 0)
+    {
+        <section class="pd-carousel" aria-labelledby="pdExpTitle">
+            <div class="pd-car-head">
+                <div><h2 id="pdExpTitle" class="pd-h2">Explore related items</h2><div class="pd-sponsored">Sponsored</div></div>
+                <a asp-controller="Products" asp-action="Index">See all</a>
+            </div>
+            <div class="pd-car-wrap">
+                <button type="button" class="pd-car-arrow pd-car-prev" data-scroll="-1" data-target="pdExpTrack" aria-label="Scroll left">&#8249;</button>
+                <div class="pd-track pd-track-bar" id="pdExpTrack">
+                    @foreach (var item in Model.Explore) { <partial name="_PdCard" model="item" /> }
+                </div>
+                <button type="button" class="pd-car-arrow pd-car-next" data-scroll="1" data-target="pdExpTrack" aria-label="Scroll right">&#8250;</button>
+            </div>
+        </section>
+    }
+
+    @* ------------------------------------------------ about this item ------------------------------------------------ *@
+    <section class="pd-about" aria-labelledby="pdAboutTab">
+        <div class="pd-tab" id="pdAboutTab">About this item</div>
+        <div class="pd-about-body">
+            <div class="pd-about-top">
+                <span class="pd-muted">Seller assumes all responsibility for this listing.</span>
+                <span class="pd-muted">Item number: <strong class="pd-text">@ItemNumber.Format(p.Id)</strong></span>
+            </div>
+            <div class="pd-muted small mb-4">Last updated on @((p.CreatedAt ?? DateTime.UtcNow).ToString("MMM d, yyyy HH:mm:ss", CultureInfo.InvariantCulture)) UTC</div>
+
+            <h2 class="pd-h2">Item specifics</h2>
+            <dl class="pd-specs">
+                <div class="pd-spec">
+                    <dt>Condition</dt>
+                    <dd>
+                        <span class="pd-cond-text" data-pd-cond>@conditionText@(conditionHelp.Length > 0 ? ": " + conditionHelp : "")</span>
+                        <button type="button" class="pd-linkbtn" data-pd-readmore aria-expanded="false">Read more</button>
+                    </dd>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(p.Brand))
+                {
+                    <div class="pd-spec"><dt>Brand</dt><dd>@p.Brand</dd></div>
+                }
+                @foreach (var t in tickets)
+                {
+                    <div class="pd-spec"><dt>@t.Label</dt><dd>@t.Value</dd></div>
+                }
+                <div class="pd-spec pd-spec-wide">
+                    <dt>Category</dt>
+                    <dd>
+                        <a asp-controller="Products" asp-action="Index">All categories</a>
+                        @if (p.CategoryId.HasValue)
+                        {
+                            <span class="pd-crumb-sep" aria-hidden="true">&#8250;</span>
+                            <a asp-controller="Products" asp-action="Index" asp-route-categoryId="@p.CategoryId">@p.CategoryName</a>
+                        }
+                    </dd>
+                </div>
+            </dl>
+
+            <h2 class="pd-h2 mt-4">Item description from the seller</h2>
+            <div class="pd-desc description">@(string.IsNullOrWhiteSpace(p.Description) ? "No description." : p.Description)</div>
+        </div>
+    </section>
+
+    @* ------------------------------------------------ about this seller + feedback ------------------------------------------------ *@
+    @if (sel.Id.HasValue)
+    {
+        <section class="pd-seller-section" id="pdSeller" aria-label="About this seller">
+            <div class="pd-seller-grid">
+                <div class="pd-seller-left">
+                    <h2 class="pd-h2">About this seller</h2>
+                    <div class="pd-seller-head">
+                        <span class="pd-avatar pd-avatar-xl" style="background:@UiHelpers.AvatarColor(storeName)" aria-hidden="true">@TextHelper.Initials(storeName)</span>
+                        <div>
+                            <div class="pd-seller-bigname">@storeName</div>
+                            @if (sel.FeedbackCount > 0)
+                            {
+                                <div class="pd-seller-stat"><strong>@sel.PositiveRate.ToString("0.#", CultureInfo.InvariantCulture)% positive feedback</strong> <span class="pd-muted">&bull; @UiHelpers.Compact(sel.ItemsSold) items sold</span></div>
+                            }
+                            else
+                            {
+                                <div class="pd-seller-stat pd-muted">No feedback yet</div>
+                            }
+                        </div>
+                    </div>
+                    <ul class="pd-seller-meta">
+                        @if (sel.Joined.HasValue)
+                        {
+                            <li><svg class="pd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M3.500 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg> Joined @sel.Joined.Value.ToString("MMM yyyy", CultureInfo.InvariantCulture)</li>
+                        }
+                        @if (sel.RespondsWithinHours.HasValue)
+                        {
+                            <li><svg class="pd-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg> Usually responds within @sel.RespondsWithinHours hours</li>
+                        }
+                    </ul>
+                    @if (!string.IsNullOrWhiteSpace(sel.StoreDescription))
+                    {
+                        <p class="pd-seller-desc pd-clamp" data-pd-clamp>@sel.StoreDescription</p>
+                        <button type="button" class="pd-linkbtn pd-seemore" data-pd-seemore aria-expanded="false">See more <span aria-hidden="true">&#8964;</span></button>
+                    }
+                    <div class="pd-seller-btns">
+                        <a class="pd-btn-primary" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">Visit store</a>
+                        <button type="button" class="pd-btn-outline" data-bs-toggle="modal" data-bs-target="#pdMessageModal">Message seller</button>
+                        <button type="button" class="pd-btn-outline" data-pd-save-seller="@sel.Id" aria-pressed="false"><svg class="pd-ic pd-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.2 3.3 5 6.5 5c2 0 3.5 1.1 5.5 3.2C14 6.1 15.5 5 17.5 5c3.2 0 4.9 3.2 3.8 6.3-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-pd-save-label>Save seller</span></button>
+                    </div>
+
+                    <h2 class="pd-h2 mt-4">Detailed seller ratings</h2>
+                    <div class="pd-ratings">
+                        @foreach (var (label, value) in new[] { ("Accurate description", sel.AccurateRating), ("Reasonable shipping cost", sel.ShipCostRating), ("Shipping speed", sel.ShipSpeedRating), ("Communication", sel.CommRating) })
+                        {
+                            <div class="pd-rating-row">
+                                <span>@label</span>
+                                <span class="pd-bar" role="img" aria-label="@value.ToString("0.0", CultureInfo.InvariantCulture) out of 5"><span style="width:@((value / 5m * 100m).ToString("0", CultureInfo.InvariantCulture))%"></span></span>
+                                <span class="pd-rating-num">@value.ToString("0.0", CultureInfo.InvariantCulture)</span>
+                            </div>
+                        }
+                        <div class="pd-muted small mt-2">Average for the last 12 months</div>
+                    </div>
+
+                    @if (sel.Categories.Count > 0)
+                    {
+                        <div class="pd-popular-head">
+                            <h2 class="pd-h2">Popular categories from this store</h2>
+                            <a asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">See all</a>
+                        </div>
+                        <div class="pd-chips">
+                            @foreach (var c in sel.Categories)
+                            {
+                                <a class="pd-chip" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id" asp-route-categoryId="@c.Id">@c.Name</a>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="pd-seller-right" id="pdFeedback">
+                    <h2 class="pd-h2">Seller feedback <span class="pd-muted fw-normal">(@sel.FeedbackCount.ToString("N0", CultureInfo.InvariantCulture))</span></h2>
+                    <div class="pd-fb-tabs" role="tablist">
+                        <button type="button" role="tab" class="pd-fb-tab active" data-pd-fbtab="this" aria-selected="true">This item (@p.ReviewCount)</button>
+                        <button type="button" role="tab" class="pd-fb-tab" data-pd-fbtab="all" aria-selected="false">All items (@p.AllFeedbackCount)</button>
+                    </div>
+                    <div class="pd-fb-filters">
+                        <label class="pd-fb-select"><span class="visually-hidden">Filter by rating</span>
+                            <select data-pd-fbrating>
+                                <option value="">All ratings</option>
+                                <option value="positive">Positive</option>
+                                <option value="neutral">Neutral</option>
+                                <option value="negative">Negative</option>
+                            </select>
+                        </label>
+                        @foreach (var topic in new[] { ("Value", "value|price|worth|deal|steal"), ("Satisfaction", "love|happy|satisf|great|good"), ("Condition", "condition|new|used"), ("Quality", "quality|well|sturdy"), ("Dimensions", "size|dimension|wide|narrow"), ("Fit", "fit|size|small|large") })
+                        {
+                            <button type="button" class="pd-fb-chip" data-pd-fbtopic="@topic.Item2" aria-pressed="false">@topic.Item1</button>
+                        }
+                    </div>
+
+                    @foreach (var group in new[] { ("this", p.Reviews), ("all", p.AllFeedback) })
+                    {
+                        <div class="pd-fb-list" data-pd-fblist="@group.Item1" hidden="@(group.Item1 == "all")">
+                            @if (group.Item2.Count == 0)
+                            {
+                                <p class="pd-muted">No feedback here yet.</p>
+                            }
+                            @foreach (var rv in group.Item2)
+                            {
+                                <article class="pd-fb" data-sentiment="@rv.Sentiment">
+                                    <div class="pd-fb-head">
+                                        <span class="pd-fb-icon pd-fb-@rv.Sentiment" aria-label="@rv.Sentiment">@(rv.Sentiment == "positive" ? "+" : rv.Sentiment == "negative" ? "\u2212" : "\u2022")</span>
+                                        <span class="pd-muted">@rv.MaskedName (@rv.ReviewerScore)</span>
+                                        <span class="pd-dot" aria-hidden="true">&bull;</span>
+                                        <span class="pd-muted">@Ago(rv.CreatedAt)</span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(rv.Comment))
+                                    {
+                                        <p class="pd-fb-text description">@rv.Comment</p>
+                                    }
+                                    else
+                                    {
+                                        <p class="pd-fb-text pd-muted">No comment left.</p>
+                                    }
+                                </article>
+                            }
+                            <p class="pd-muted" data-pd-fbempty hidden>No feedback matches these filters.</p>
+                        </div>
+                    }
+                    <a class="pd-btn-pill pd-btn-blue pd-fb-all" asp-controller="Products" asp-action="Index" asp-route-sellerId="@sel.Id">See all feedback</a>
+                </div>
+            </div>
+        </section>
+    }
+
+    @* ------------------------------------------------ modals ------------------------------------------------ *@
+    <div class="modal fade" id="pdLightbox" tabindex="-1" aria-label="Item photo" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content pd-lightbox">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <img src="@images[0]" alt="@p.Title" data-pd-lightbox-img />
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="pdMessageModal" tabindex="-1" aria-labelledby="pdMessageTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h2 class="modal-title h5" id="pdMessageTitle">Message @storeName</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <p class="mb-0">Messaging between buyers and sellers is not part of the buyer module yet, so messages can't be sent from this page.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="pdShipModal" tabindex="-1" aria-labelledby="pdShipTitle2" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h2 class="modal-title h5" id="pdShipTitle2">Shipping and returns</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <dl class="mb-0">
+                        <dt>Item location</dt><dd>@(p.ItemLocation ?? "Not specified")</dd>
+                        <dt>Ships to</dt><dd>@(p.ShipsTo.Equals(ShippingRules.Worldwide, StringComparison.OrdinalIgnoreCase) ? "Worldwide" : p.ShipsTo.Replace(",", ", "))</dd>
+                        <dt>Shipping cost</dt><dd>@(p.FreeShipping ? "Free" : "US " + UiHelpers.Money(p.ShippingCost ?? 0m))</dd>
+                        <dt>Local pickup</dt><dd>@(p.LocalPickup ? "Available" : "Not available")</dd>
+                        <dt>Returns</dt><dd>@(p.ReturnsAccepted ? (p.ReturnDays ?? 30) + " days. " + (p.FreeReturns ? "Seller" : "Buyer") + " pays for return shipping." : "Not accepted")</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (coupon != null)
+    {
+        <div class="modal fade" id="pdCouponModal" tabindex="-1" aria-labelledby="pdCouponTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header"><h2 class="modal-title h5" id="pdCouponTitle">@coupon.Percent.ToString("0.##")% off with code @coupon.Code</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                    <div class="modal-body">
+                        <p>Coupon code: <strong>@coupon.Code</strong></p>
+                        @if (coupon.EndDate.HasValue) { <p>Valid until @coupon.EndDate.Value.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).</p> }
+                        <p class="mb-0 pd-muted small">Price with coupon: US @UiHelpers.Money(p.Price * (1 - coupon.Percent / 100m)) (approx. @UiHelpers.Vnd(p.Price * (1 - coupon.Percent / 100m)) VND).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/product-detail.css" asp-append-version="true" />
+}
 @section Scripts {
     <script src="~/js/auction.js" asp-append-version="true"></script>
     <script src="~/js/offer.js" asp-append-version="true"></script>
+    <script src="~/js/product-detail.js" asp-append-version="true"></script>
 }

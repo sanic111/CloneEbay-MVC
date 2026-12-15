@@ -19,6 +19,34 @@ public class Product
     public bool BestOfferEnabled { get; set; }
     public decimal? AutoAcceptPrice { get; set; }
     public decimal? AutoDeclinePrice { get; set; }
+    // ---- columns added by database/07_product_detail_advanced_search.sql ----
+    /// <summary>Display text such as "New", "New with box", "Used".</summary>
+    public string? ItemCondition { get; set; }
+    public string? Subtitle { get; set; }
+    public string? Brand { get; set; }
+    /// <summary>Struck-through "List price"; a sale item when it is higher than Price.</summary>
+    public decimal? ListPrice { get; set; }
+    /// <summary>JSON object {"Name":"Value"} shown in "Item specifics".</summary>
+    public string? ItemSpecifics { get; set; }
+    /// <summary>JSON object {"Size":["S","M"],"Color":["Blue"]} shown as drop-downs.</summary>
+    public string? Variants { get; set; }
+    public string? ItemLocation { get; set; }
+    /// <summary>ISO country code of the item location.</summary>
+    public string? ItemCountry { get; set; }
+    /// <summary>"Worldwide" or a comma separated list of ISO country codes.</summary>
+    public string ShipsTo { get; set; } = "Worldwide";
+    public decimal? ShippingCost { get; set; }
+    public bool FreeShipping { get; set; }
+    public bool LocalPickup { get; set; }
+    public bool ReturnsAccepted { get; set; }
+    public bool FreeReturns { get; set; }
+    public int? ReturnDays { get; set; }
+    public bool AuthorizedSeller { get; set; }
+    public bool ListedAsLot { get; set; }
+    public bool BenefitsCharity { get; set; }
+    public bool AuthenticityGuarantee { get; set; }
+    public int SoldCount { get; set; }
+    public int WatchCount { get; set; }
 
     // ---- columns added by database/02_buyer_extensions.sql ----
     /// <summary>false = hidden product: it is not listed to buyers.</summary>
