@@ -1,0 +1,81 @@
+@model List<BusinessObjects.Models.Order>
+@{
+    ViewData["Title"] = "My orders";
+}
+
+<div class="ebay-container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">My orders</h1>
+        <div class="d-flex gap-2">
+            <a asp-controller="Payments" asp-action="Index" class="btn btn-outline-primary btn-sm">Payments</a>
+            <a asp-controller="Returns" asp-action="Index" class="btn btn-outline-secondary btn-sm">Return requests</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5">
+                <p class="text-muted mb-3">You haven't placed any orders yet.</p>
+                <a asp-controller="Products" asp-action="Index" class="btn btn-primary">Browse products</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded border bg-white">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Order #</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model)
+                    {
+                        var netTotal = Math.Max(0m, (order.TotalPrice ?? 0m) - (order.DiscountAmount ?? 0m));
+                        var badgeClass = order.Status?.ToLowerInvariant() switch
+                        {
+                            "paid" or "delivered" => "bg-success",
+                            "confirmed" or "shipped" => "bg-info text-dark",
+                            "cancelled" => "bg-danger",
+                            _ => "bg-warning text-dark"
+                        };
+                        <tr>
+                            <td class="fw-semibold">#@order.Id</td>
+                            <td>@(order.OrderDate?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            <td><span class="badge @badgeClass">@(order.Status ?? "Pending")</span></td>
+                            <td class="text-end fw-semibold">$@netTotal.ToString("N2")</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                    <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-outline-primary btn-sm">Details</a>
+                                    @if (string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <a asp-controller="Payments" asp-action="Index" asp-route-orderId="@order.Id" class="btn btn-primary btn-sm">Pay now</a>
+                                    }
+                                    @if (string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <a asp-controller="Returns" asp-action="Create" asp-route-orderId="@order.Id" class="btn btn-outline-secondary btn-sm">Return</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

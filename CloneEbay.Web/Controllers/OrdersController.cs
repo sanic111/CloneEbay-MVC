@@ -1,31 +1,53 @@
-using BusinessObjects.Constants;
-using CloneEbay.Web.ViewModels;
+using CloneEbay.Web.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Services;
 
 namespace CloneEbay.Web.Controllers;
 
-/// <summary>SKELETON - owner: Member 4. Replace the Todo view with real actions / views.</summary>
+/// <summary>Order history and order details for the signed-in buyer (Member 4).</summary>
 [Authorize]
 public class OrdersController : Controller
 {
+    private readonly IOrderService _orderService;
+
+    public OrdersController(IOrderService orderService)
+    {
+        _orderService = orderService;
+    }
+
+    [HttpGet]
     public IActionResult Index()
     {
-        return View("~/Views/Shared/Todo.cshtml", new TodoViewModel
-        {
-            Title = "My orders",
-            Owner = "Member 4",
-            Requirements = new List<string>
-            {
-            "Order history with status",
-            "Order detail (items, address, payment, shipping / tracking)"
-            },
-            Hints = new List<string>
-            {
-            "Service: Services/Skeleton/IOrderService.cs (already registered in DependencyInjection.cs)",
-            "Repository + DAO: Repositories/OrderRepository.cs, DataAccessLayer/OrderDAO.cs",
-            "Repository + DAO: Repositories/ShippingInfoRepository.cs, DataAccessLayer/ShippingInfoDAO.cs"
-            }
-        });
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+
+        var orders = _orderService.GetOrderHistory(userId);
+        return View(orders);
+    }
+
+    [HttpGet]
+    public IActionResult Details(int id)
+    {
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+        if (id <= 0) return BadRequest();
+
+        var detail = _orderService.GetOrderFullDetail(userId, id);
+        if (detail == null) return NotFound();
+
+        return View(detail);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult Cancel(int id)
+    {
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+
+        var result = _orderService.CancelPendingOrder(userId, id);
+        TempData[result.Success ? "Success" : "Error"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

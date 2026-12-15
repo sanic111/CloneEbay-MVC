@@ -7,6 +7,7 @@ namespace Services;
 public interface IAddressService
 {
     List<Address> GetByUser(int userId);
+    ServiceResult ValidateGuest(string? email, Address address);
     ServiceResult Save(int userId, Address address);
     ServiceResult Delete(int userId, int addressId);
     ServiceResult SetDefault(int userId, int addressId);

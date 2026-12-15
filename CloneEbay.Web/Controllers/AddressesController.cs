@@ -1,30 +1,29 @@
-using BusinessObjects.Constants;
-using CloneEbay.Web.ViewModels;
+using BusinessObjects.Models;
+using CloneEbay.Web.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Services;
 
 namespace CloneEbay.Web.Controllers;
 
-/// <summary>SKELETON - owner: Member 3. Replace the Todo view with real actions / views.</summary>
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AddressesController : Controller
 {
-    public IActionResult Index()
+    private readonly IAddressService _addresses;
+    public AddressesController(IAddressService addresses) => _addresses = addresses;
+    [HttpGet]
+    public IActionResult Index() => View();
+    [HttpGet]
+    public IActionResult List() => User.GetUserId() > 0 ? Json(_addresses.GetByUser(User.GetUserId())) : Unauthorized();
+    [HttpPost]
+    public IActionResult Save([Bind("Id,FullName,Phone,Street,Street2,PostalCode,City,State,Country,IsDefault")] Address address)
     {
-        return View("~/Views/Shared/Todo.cshtml", new TodoViewModel
-        {
-            Title = "My delivery addresses",
-            Owner = "Member 3",
-            Requirements = new List<string>
-            {
-            "List / add / edit / delete addresses (modal forms)",
-            "Choose the default address"
-            },
-            Hints = new List<string>
-            {
-            "Service: Services/Skeleton/IAddressService.cs (already registered in DependencyInjection.cs)",
-            "Repository + DAO: Repositories/AddressRepository.cs, DataAccessLayer/AddressDAO.cs"
-            }
-        });
+        if (!ModelState.IsValid) return BadRequest();
+        return Json(_addresses.Save(User.GetUserId(), address));
     }
+    [HttpPost]
+    public IActionResult Delete(int addressId) => Json(_addresses.Delete(User.GetUserId(), addressId));
+    [HttpPost]
+    public IActionResult SetDefault(int addressId) => Json(_addresses.SetDefault(User.GetUserId(), addressId));
 }
