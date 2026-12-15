@@ -10,13 +10,16 @@ public class ReturnRequestService : IReturnRequestService
 {
     private readonly IReturnRequestRepository _returnRequestRepository;
     private readonly IOrderRepository _orderRepository;
+    private readonly INotificationService? _notificationService;
 
     public ReturnRequestService(
         IReturnRequestRepository returnRequestRepository,
-        IOrderRepository orderRepository)
+        IOrderRepository orderRepository,
+        INotificationService? notificationService = null)
     {
         _returnRequestRepository = returnRequestRepository;
         _orderRepository = orderRepository;
+        _notificationService = notificationService;
     }
 
     public ServiceResult Create(int userId, int orderId, string reason)
@@ -48,6 +51,12 @@ public class ReturnRequestService : IReturnRequestService
             Status = "Pending",
             CreatedAt = DateTime.UtcNow
         });
+
+        _notificationService?.PushOnce(
+            userId,
+            NotificationTypes.Order,
+            $"Return request submitted for Order #{orderId}",
+            $"Your return request for Order #{orderId} has been received and is pending review.");
 
         return ServiceResult.Ok("Return request submitted.");
     }

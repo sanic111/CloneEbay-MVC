@@ -4,5 +4,9 @@ namespace Repositories;
 
 public interface INotificationRepository : IBaseRepository<Notification>
 {
-    // TODO(Member 5): declare Notification-specific queries here and implement them in NotificationRepository.
+    List<Notification> GetByUser(int userId, string? type = null, bool unreadOnly = false, int take = 100);
+    int GetUnreadCount(int userId);
+    bool MarkAsRead(int userId, int notificationId);
+    int MarkAllAsRead(int userId);
+    bool ExistsByTitle(int userId, string type, string title);
 }

@@ -13,6 +13,7 @@ public class ProductDetailViewModel
 {
     public ProductDetail Product { get; set; } = new();
     public List<ProductListItem> Related { get; set; } = new();
+    public bool CanReview { get; set; }
 }
 
 public class HomeViewModel

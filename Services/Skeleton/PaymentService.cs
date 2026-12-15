@@ -16,19 +16,22 @@ public class PaymentService : IPaymentService
     private readonly IShippingInfoRepository _shippingInfoRepository;
     private readonly IEnumerable<IPaymentGateway> _gateways;
     private readonly ILogger<PaymentService> _logger;
+    private readonly INotificationService? _notificationService;
 
     public PaymentService(
         IPaymentRepository paymentRepository,
         IOrderRepository orderRepository,
         IShippingInfoRepository shippingInfoRepository,
         IEnumerable<IPaymentGateway> gateways,
-        ILogger<PaymentService>? logger = null)
+        ILogger<PaymentService>? logger = null,
+        INotificationService? notificationService = null)
     {
         _paymentRepository = paymentRepository;
         _orderRepository = orderRepository;
         _shippingInfoRepository = shippingInfoRepository;
         _gateways = gateways;
         _logger = logger ?? NullLogger<PaymentService>.Instance;
+        _notificationService = notificationService;
     }
 
     public ServiceResult<Payment> Pay(int orderId, int userId, string method)
@@ -103,6 +106,14 @@ public class PaymentService : IPaymentService
                 PaidAt = DateTime.UtcNow,
                 TransactionId = chargeResult.TransactionId
             });
+            if (userId.HasValue)
+            {
+                _notificationService?.Push(
+                    userId.Value,
+                    NotificationTypes.Order,
+                    $"Payment failed for Order #{order.Id}",
+                    $"Your {gateway.Name} payment of ${amount:N2} did not complete. Please retry from My orders.");
+            }
             return ServiceResult<Payment>.Fail(chargeResult.ErrorMessage ?? "Payment failed.");
         }
 
@@ -130,6 +141,17 @@ public class PaymentService : IPaymentService
                 Status = "Preparing",
                 EstimatedArrival = DateTime.UtcNow.AddDays(5)
             });
+        }
+
+        if (userId.HasValue)
+        {
+            _notificationService?.PushOnce(
+                userId.Value,
+                NotificationTypes.Order,
+                isCod ? $"Order #{order.Id} confirmed (COD)" : $"Payment received for Order #{order.Id}",
+                isCod
+                    ? $"Order #{order.Id} (${amount:N2}) is confirmed for Cash on Delivery. Reference: {payment.TransactionId}."
+                    : $"Your {gateway.Name} payment of ${amount:N2} succeeded. Transaction ID: {payment.TransactionId}.");
         }
 
         return ServiceResult<Payment>.Ok(payment,

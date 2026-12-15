@@ -15,6 +15,7 @@ using Services.Email;
 using Services.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
 
 // ---------------------------------------------------------------- logging (Serilog: console + rolling file)
 builder.Host.UseSerilog((context, services, configuration) => configuration.ReadFrom.Configuration(context.Configuration));

@@ -15,6 +15,7 @@ public class OrderRepository : IOrderRepository
     public Order? GetByIdForGuest(int orderId, Guid checkoutRequestId) => OrderDAO.Instance.GetByIdForGuest(orderId, checkoutRequestId);
     public bool UpdateStatus(int orderId, string status) => OrderDAO.Instance.UpdateStatus(orderId, status);
     public (bool Success, string Error) CancelPending(int orderId, int buyerId) => OrderDAO.Instance.CancelPending(orderId, buyerId);
+    public (bool Success, string Error) MarkDelivered(int orderId, int buyerId) => OrderDAO.Instance.MarkDelivered(orderId, buyerId);
     public List<Order> GetAll() => OrderDAO.Instance.GetAll();
     public Order? GetById(int id) => OrderDAO.Instance.GetById(id);
     public Order Add(Order entity) => OrderDAO.Instance.Add(entity);

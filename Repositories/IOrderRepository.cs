@@ -12,4 +12,5 @@ public interface IOrderRepository : IBaseRepository<Order>
     Order? GetByIdForGuest(int orderId, Guid checkoutRequestId);
     bool UpdateStatus(int orderId, string status);
     (bool Success, string Error) CancelPending(int orderId, int buyerId);
+    (bool Success, string Error) MarkDelivered(int orderId, int buyerId);
 }

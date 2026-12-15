@@ -70,13 +70,21 @@
         <aside class="buyer-summary checkout-summary">
             <h2 class="checkout-heading">Order Summary</h2>
             <div class="buyer-total"><span>Item (<span data-checkout-item-count>0</span>)</span><strong data-cart-subtotal>$0.00</strong></div>
-            <details class="checkout-coupon">
+            <div class="buyer-total text-success d-none" data-coupon-discount-row>
+                <span>Coupon (<span data-coupon-applied-code></span>)</span>
+                <strong data-coupon-discount-amount>-$0.00</strong>
+            </div>
+            <details class="checkout-coupon" open>
                 <summary>Add a coupon code</summary>
-                <div class="checkout-coupon-entry"><input class="form-control" placeholder="Enter coupon code" aria-label="Coupon code" /><button type="button" class="buyer-outline" disabled>Apply</button></div>
-                <small class="text-muted">Coupon application is not available yet.</small>
+                <div class="checkout-coupon-entry">
+                    <input class="form-control text-uppercase" placeholder="Enter coupon code" aria-label="Coupon code" maxlength="50" data-coupon-input />
+                    <button type="button" class="buyer-outline" data-coupon-apply>Apply</button>
+                    <button type="button" class="buyer-text-button d-none" data-coupon-remove>Remove</button>
+                </div>
+                <small class="d-block mt-1 text-muted" role="status" data-coupon-status>Try <strong>WELCOME10</strong> or <strong>SUMMER20</strong> — or view all <a asp-controller="Coupons" asp-action="Index">Coupons</a>.</small>
             </details>
             <hr />
-            <div class="buyer-total checkout-estimate"><strong>Estimated total</strong><strong data-cart-subtotal>$0.00</strong></div>
+            <div class="buyer-total checkout-estimate"><strong>Estimated total</strong><strong data-checkout-total data-cart-subtotal>$0.00</strong></div>
             <button type="button" class="buyer-primary checkout-confirm" data-place-order disabled>Confirm and pay</button>
             <div class="mt-3" role="status" data-order-result></div>
             <p class="text-muted small mb-0 mt-3">Choose PayPal (simulated) or COD above, then click Confirm and pay.</p>

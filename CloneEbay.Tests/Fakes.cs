@@ -92,6 +92,8 @@ public class FakeOrderRepository : IOrderRepository
     public List<Order> Orders { get; } = new();
     private int _nextId = 1;
 
+    public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId) => null;
+
     public (Order? Order, string Error) CreatePending(int? buyerId, PlaceOrderRequest request, bool useCurrentCart = false)
         => (null, "Not used in unit test");
 
@@ -119,6 +121,18 @@ public class FakeOrderRepository : IOrderRepository
         if (!string.Equals(order.Status, "Pending", StringComparison.OrdinalIgnoreCase))
             return (false, $"Order #{order.Id} cannot be cancelled in status '{order.Status}'.");
         order.Status = "Cancelled";
+        return (true, "");
+    }
+
+    public (bool Success, string Error) MarkDelivered(int orderId, int buyerId)
+    {
+        var order = Orders.FirstOrDefault(o => o.Id == orderId && o.BuyerId == buyerId);
+        if (order == null) return (false, "Order not found.");
+        if (!string.Equals(order.Status, "Paid", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(order.Status, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(order.Status, "Shipped", StringComparison.OrdinalIgnoreCase))
+            return (false, $"Order #{order.Id} cannot be marked as delivered in status '{order.Status}'.");
+        order.Status = "Delivered";
         return (true, "");
     }
 

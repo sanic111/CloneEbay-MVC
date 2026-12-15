@@ -1,4 +1,5 @@
 using BusinessObjects.DTOs;
+using CloneEbay.Web.Helpers;
 using CloneEbay.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +14,13 @@ public class ProductsController : Controller
 {
     private readonly IProductService _products;
     private readonly ICategoryService _categories;
+    private readonly IReviewService _reviews;
 
-    public ProductsController(IProductService products, ICategoryService categories)
+    public ProductsController(IProductService products, ICategoryService categories, IReviewService reviews)
     {
         _products = products;
         _categories = categories;
+        _reviews = reviews;
     }
 
     [HttpGet]
@@ -49,10 +52,12 @@ public class ProductsController : Controller
         var product = _products.GetDetail(id);
         if (product == null) return NotFound();
 
+        var userId = User.GetUserId();
         return View(new ProductDetailViewModel
         {
             Product = product,
-            Related = _products.GetRelated(product, 4)
+            Related = _products.GetRelated(product, 4),
+            CanReview = userId > 0 && _reviews.CanReview(userId, product.Id)
         });
     }
 }

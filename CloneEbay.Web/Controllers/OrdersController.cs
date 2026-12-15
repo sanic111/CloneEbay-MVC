@@ -50,4 +50,16 @@ public class OrdersController : Controller
         TempData[result.Success ? "Success" : "Error"] = result.Message;
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult ConfirmDelivery(int id)
+    {
+        var userId = User.GetUserId();
+        if (userId <= 0) return Challenge();
+
+        var result = _orderService.ConfirmDelivery(userId, id);
+        TempData[result.Success ? "Success" : "Error"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id });
+    }
 }
