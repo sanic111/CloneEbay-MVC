@@ -1,0 +1,182 @@
+﻿/* Product details page. Every selector is scoped to .pd */
+.pd {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.pd-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 32px;
+    align-items: start;
+}
+
+/* gallery: thumbnails on the left, large square image on the right */
+.pd-gallery {
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+}
+
+.pd-thumbs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 600px;
+    overflow: auto;
+    flex: none;
+}
+
+.pd .thumb {
+    width: 72px;
+    height: 72px;
+    flex: none;
+    border: 1px solid var(--ebay-border);
+    border-radius: 12px;
+    opacity: 1;
+}
+
+    .pd .thumb:hover,
+    .pd .thumb.active {
+        border: 2px solid var(--ebay-text) !important;
+    }
+
+.pd-stage {
+    flex: 1;
+    min-width: 0;
+    aspect-ratio: 1;
+    max-height: 600px;
+    background: var(--ebay-grey);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.pd .detail-img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+    background: transparent;
+}
+
+/* buy box */
+.pd-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.pd-seller {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 0;
+    margin-bottom: 16px;
+    border-top: 1px solid var(--ebay-border);
+    border-bottom: 1px solid var(--ebay-border);
+}
+
+.pd-avatar {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ebay-grey);
+    font-weight: 700;
+}
+
+.pd-price {
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.pd-quantity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--ebay-border);
+}
+
+.pd .buyer-primary {
+    background: var(--ebay-blue);
+    border-color: var(--ebay-blue);
+}
+
+    .pd .buyer-primary:hover {
+        background: #2a56d8;
+    }
+
+.pd .buyer-outline {
+    border-color: var(--ebay-blue);
+    color: var(--ebay-blue);
+}
+
+/* sections below the fold */
+.pd-section {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--ebay-border);
+}
+
+    .pd-section h2 {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 16px;
+    }
+
+.pd-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 32px;
+}
+
+    .pd-specs div {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 12px;
+    }
+
+    .pd-specs dt {
+        font-weight: 400;
+        color: var(--ebay-muted);
+    }
+
+    .pd-specs dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+.pd-review {
+    padding: 16px 0;
+    border-top: 1px solid var(--ebay-border);
+}
+
+@media (max-width: 991.98px) {
+    .pd-top {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .pd-gallery {
+        flex-direction: column-reverse;
+    }
+
+    .pd-thumbs {
+        flex-direction: row;
+    }
+
+    .pd-stage {
+        flex: none;
+        width: 100%;
+    }
+
+    .pd-specs {
+        grid-template-columns: 1fr;
+    }
+}
