@@ -127,6 +127,11 @@ public class FakeOrderRepository : IOrderRepository
     public Order Add(Order entity) { if (entity.Id == 0) entity.Id = _nextId++; Orders.Add(entity); return entity; }
     public bool Update(Order entity) => true;
     public bool Delete(int id) => Orders.RemoveAll(o => o.Id == id) > 0;
+
+    public CartLine? QuoteSpecial(int buyerId, int productId, string purchaseType, int? offerId)
+    {
+        throw new NotImplementedException();
+    }
 }
 
 public class FakeOrderItemRepository : IOrderItemRepository
